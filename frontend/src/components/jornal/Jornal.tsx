@@ -1,17 +1,34 @@
-  import React from 'react';
-//import './table.css';
+import React from "react";
+import type { Goods } from "../table_goots_register/TableGootsRegister";
 
 export type Jornals = {
   id: number;
-  date: string;
-  name: string;
+  productId: number;
   type: string;
   quantity: number;
-  status: string;
+  targetStatus?: string;
+  createdAt: string;
 };
 
+type Props = {
+  data: Jornals[];
+  goods: Goods[];
+};
 
-export const Jornal: React.FC<{ data: Jornals[] }> = ({ data }) => {
+export const Jornal: React.FC<Props> = ({ data, goods }) => {
+  const getOperationName = (type: string) => {
+    switch (type) {
+      case "income":
+        return "Приход";
+      case "write_down":
+        return "Списание";
+      case "moving":
+        return "Перемещение";
+      default:
+        return type;
+    }
+  };
+
   return (
     <table>
       <thead>
@@ -24,17 +41,34 @@ export const Jornal: React.FC<{ data: Jornals[] }> = ({ data }) => {
           <th>Статус-результат</th>
         </tr>
       </thead>
+
       <tbody>
-        {data.map((item) => (
-          <tr key={item.id}>
-            <td>{item.id}</td>
-            <td>{item.date}</td>
-            <td>{item.name}</td>
-            <td>{item.type}</td>
-            <td>{item.quantity}</td>
-            <td>{item.status}</td>
+        {data.length === 0 ? (
+          <tr>
+            <td colSpan={6}>Операций пока нет</td>
           </tr>
-        ))}
+        ) : (
+          data.map((item) => {
+            const product = goods.find(
+              (good) => good.id === item.productId
+            );
+
+            return (
+              <tr key={item.id}>
+                <td>{item.id}</td>
+                <td>
+                  {new Date(item.createdAt).toLocaleString("ru-RU")}
+                </td>
+                <td>
+                  {product?.name ?? `Товар #${item.productId}`}
+                </td>
+                <td>{getOperationName(item.type)}</td>
+                <td>{item.quantity}</td>
+                <td>{item.targetStatus || "—"}</td>
+              </tr>
+            );
+          })
+        )}
       </tbody>
     </table>
   );

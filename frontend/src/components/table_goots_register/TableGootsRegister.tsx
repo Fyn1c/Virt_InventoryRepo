@@ -1,5 +1,4 @@
-import React from 'react';
-//import './table.css';
+import React from "react";
 
 export type Goods = {
   id: number;
@@ -9,7 +8,11 @@ export type Goods = {
   actions: string;
 };
 
-export const TableGootsRegister: React.FC<{ data: Goods[] }> = ({ data }) => {
+type Props = {
+  data: Goods[];
+};
+
+export const TableGootsRegister: React.FC<Props> = ({ data }) => {
   return (
     <table>
       <thead>
@@ -21,16 +24,23 @@ export const TableGootsRegister: React.FC<{ data: Goods[] }> = ({ data }) => {
           <th>Действие</th>
         </tr>
       </thead>
+
       <tbody>
-        {data.map((item) => (
-          <tr key={item.id}>
-            <td>{item.id}</td>
-            <td>{item.name}</td>
-            <td>{item.status}</td>
-            <td>{item.remains}</td>
-            <td>{item.actions}</td>
+        {data.length === 0 ? (
+          <tr>
+            <td colSpan={5}>Товары не найдены</td>
           </tr>
-        ))}
+        ) : (
+          data.map((item) => (
+            <tr key={item.id}>
+              <td>{item.id}</td>
+              <td>{item.name}</td>
+              <td>{item.status || "—"}</td>
+              <td>{item.remains ?? 0}</td>
+              <td>{item.actions || "—"}</td>
+            </tr>
+          ))
+        )}
       </tbody>
     </table>
   );

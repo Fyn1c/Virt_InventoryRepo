@@ -38,16 +38,15 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function refreshData(searchQuery: string = search) {
-    const [updatedGoods, updatedJornal] = await Promise.all([
-      getProducts(searchQuery),
+  const refreshData = async (searchValue = search) => {
+  const [products, operations] = await Promise.all([
+      getProducts(searchValue),
       getOperations(),
     ]);
 
-    setGoods(updatedGoods);
-    setJornal(updatedJornal);
-  }
-
+    setGoods(products);
+    setJornal(operations);
+  };
   useEffect(() => {
     let cancelled = false;
 
@@ -230,7 +229,7 @@ export function App() {
         {page === "register" ? (
           <TableGootsRegister data={goods} />
         ) : (
-          <Jornal data={jornal} />
+          <Jornal data={jornal} goods={goods} />
         )}
       </div>
     </div>
