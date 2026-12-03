@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Boost REQUIRED)
+find_package(Threads REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(PostgreSQL REQUIRED)
 
@@ -25,7 +26,15 @@ target_include_directories(backend-service PRIVATE
 )
 
 target_link_libraries(backend-service PRIVATE
+    Threads::Threads
     Boost::boost
     nlohmann_json::nlohmann_json
     PostgreSQL::PostgreSQL
 )
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(validation-test tests/validation_test.cpp src/validation.cpp)
+    target_include_directories(validation-test PRIVATE include)
+    target_link_libraries(validation-test PRIVATE nlohmann_json::nlohmann_json)
+    add_test(NAME validation COMMAND validation-test)
+endif()

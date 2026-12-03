@@ -14,15 +14,49 @@ std::string trim(const std::string& s) {
     return s.substr(b, e - b + 1);
 }
 
-std::optional<std::int64_t> extractQuantity(const nlohmann::json& j) {
-    if (!j.is_number()) return std::nullopt;
-    if (!j.is_number_integer()) return std::nullopt;   // 5.0 → отклонить
+std::size_t utf8Length(const std::string& s) {
+    std::size_t length = 0;
 
-    const std::int64_t v = j.get<std::int64_t>();
-    if (v < kQuantityMin || v > kQuantityMax) return std::nullopt;
+    for (unsigned char c : s) {
+        if ((c & 0xC0) != 0x80) {
+            ++length;
+        }
+    }
+
+    return length;
+}
+
+std::optional<std::int64_t> extractQuantity(
+    const nlohmann::json& j
+) {
+    if (j.is_number_unsigned()) {
+        const auto v = j.get<std::uint64_t>();
+
+        if (v < static_cast<std::uint64_t>(kQuantityMin) ||
+            v > static_cast<std::uint64_t>(kQuantityMax)) {
+            return std::nullopt;
+        }
+
+        return static_cast<std::int64_t>(v);
+    }
+
+    if (!j.is_number_integer()) {
+        return std::nullopt;
+    }
+
+    const auto v = j.get<std::int64_t>();
+
+    if (v < kQuantityMin || v > kQuantityMax) {
+        return std::nullopt;
+    }
+
     return v;
 }
 
+}
+
+std::string normalizeName(const std::string& name) {
+    return trim(name);
 }
 
 void Result::add(const std::string& field, const std::string& message) {
@@ -91,11 +125,13 @@ Result validateProductCreate(const nlohmann::json& body) {
         return r;
     }
 
-    const std::string name = trim(body["name"].get<std::string>());
+    const std::string name = normalizeName(body["name"].get<std::string>());
 
     if (name.empty()) {
         r.add("name", "наименование не может быть пустым");
-    } else if (name.size() > kNameMaxLength) {
+    } else if (name.find('\0') != std::string::npos) {
+        r.add("name", "Недопустимый нулевой символ");
+    } else if (utf8Length(name) > kNameMaxLength) {
         r.add("name", "наименование не более 200 символов");
     }
 
