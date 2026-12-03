@@ -2,17 +2,19 @@
 
 nlohmann::json ApiError::to_json() const {
     nlohmann::json j;
-    j["code"]    = code;
+    j["code"] = code;
     j["message"] = message;
     if (!fields.empty()) {
         j["fields"] = nlohmann::json::array();
-        for (auto& f : fields)
+        for (auto& f : fields) {
             j["fields"].push_back({{"field", f.field}, {"message", f.message}});
+        }
     }
     return j;
 }
 
-ApiError ApiError::validation_error(const std::vector<validation::FieldError>& fields) {
+ApiError ApiError::validation_error(
+    const std::vector<validation::FieldError>& fields) {
     return {400, "validation_error", "Ошибка валидации", fields};
 }
 ApiError ApiError::not_found(const std::string& what) {

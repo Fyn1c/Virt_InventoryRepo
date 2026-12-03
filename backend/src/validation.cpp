@@ -9,7 +9,9 @@ namespace {
 std::string trim(const std::string& s) {
     const char* ws = " \t\n\r";
     const auto b = s.find_first_not_of(ws);
-    if (b == std::string::npos) return "";
+    if (b == std::string::npos) {
+        return "";
+    }
     const auto e = s.find_last_not_of(ws);
     return s.substr(b, e - b + 1);
 }
@@ -26,9 +28,7 @@ std::size_t utf8Length(const std::string& s) {
     return length;
 }
 
-std::optional<std::int64_t> extractQuantity(
-    const nlohmann::json& j
-) {
+std::optional<std::int64_t> extractQuantity(const nlohmann::json& j) {
     if (j.is_number_unsigned()) {
         const auto v = j.get<std::uint64_t>();
 
@@ -53,31 +53,23 @@ std::optional<std::int64_t> extractQuantity(
     return v;
 }
 
-}
+}  // namespace
 
-std::string normalizeName(const std::string& name) {
-    return trim(name);
-}
+std::string normalizeName(const std::string& name) { return trim(name); }
 
 void Result::add(const std::string& field, const std::string& message) {
     errors.push_back({field, message});
 }
 
 const std::vector<std::string>& storageStatuses() {
-    static const std::vector<std::string> v = {
-        "на складе",
-        "выдано",
-        "в резерве"
-    };
+    static const std::vector<std::string> v = {"на складе", "выдано",
+                                               "в резерве"};
     return v;
 }
 
 const std::vector<std::string>& operationTypes() {
-    static const std::vector<std::string> v = {
-        "приход",
-        "расход",
-        "перемещение"
-    };
+    static const std::vector<std::string> v = {"приход", "расход",
+                                               "перемещение"};
     return v;
 }
 
@@ -92,17 +84,26 @@ bool isOperationType(const std::string& s) {
 }
 
 std::optional<OperationType> parseOperationType(const std::string& s) {
-    if (s == "приход")      return OperationType::Income;
-    if (s == "расход")      return OperationType::Expense;
-    if (s == "перемещение") return OperationType::Move;
+    if (s == "приход") {
+        return OperationType::Income;
+    }
+    if (s == "расход") {
+        return OperationType::Expense;
+    }
+    if (s == "перемещение") {
+        return OperationType::Move;
+    }
     return std::nullopt;
 }
 
 std::string toString(OperationType t) {
     switch (t) {
-        case OperationType::Income:  return "приход";
-        case OperationType::Expense: return "расход";
-        case OperationType::Move:    return "перемещение";
+        case OperationType::Income:
+            return "приход";
+        case OperationType::Expense:
+            return "расход";
+        case OperationType::Move:
+            return "перемещение";
     }
     return "";
 }
@@ -161,7 +162,8 @@ OperationValidation validateOperationCreate(const nlohmann::json& body) {
     if (body.contains("quantity")) {
         const auto q = extractQuantity(body["quantity"]);
         if (!q.has_value()) {
-            r.add("quantity", "количество должно быть целым числом от 1 до 100000");
+            r.add("quantity",
+                  "количество должно быть целым числом от 1 до 100000");
         } else {
             out.request.quantity = *q;
         }
@@ -172,14 +174,16 @@ OperationValidation validateOperationCreate(const nlohmann::json& body) {
     }
     if (out.request.type == OperationType::Move) {
         if (!body.contains("targetStatus") || body["targetStatus"].is_null()) {
-            r.add("targetStatus", "для перемещения обязательно указать новый статус");
+            r.add("targetStatus",
+                  "для перемещения обязательно указать новый статус");
         } else if (!body["targetStatus"].is_string()) {
             r.add("targetStatus", "статус должен быть строкой");
         } else {
             const std::string s = body["targetStatus"].get<std::string>();
             if (!isStorageStatus(s)) {
                 r.add("targetStatus",
-                      "статус должен быть одним из: на складе, выдано, в резерве");
+                      "статус должен быть одним из: на складе, выдано, в "
+                      "резерве");
             } else {
                 out.request.targetStatus = s;
             }
@@ -194,4 +198,4 @@ OperationValidation validateOperationCreate(const nlohmann::json& body) {
     return out;
 }
 
-}
+}  
