@@ -9,6 +9,8 @@
 
 namespace validation {
 
+std::string normalizeName(const std::string& name);
+
 struct FieldError {
     std::string field;
     std::string message;

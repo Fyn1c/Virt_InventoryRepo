@@ -2,6 +2,7 @@
 #include "../include/errors.h"
 #include "../include/validation.h"
 #include <nlohmann/json.hpp>
+#include "operation_json.h"
 
 using json = nlohmann::json;
 
@@ -12,23 +13,34 @@ HttpResponse from_error(const ApiError& e) {
 }  // namespace
 
 // GET /api/products?search=
-HttpResponse handle_list_products(DbPool& db, const std::string& search) {
+HttpResponse handle_list_products(DbPool& db,const std::string& search,const std::string& sort){
     std::string sql =
-        "SELECT p.id, p.name, p.status, "
+        std::string("SELECT p.id, p.name, p.status, "
         "       to_char(p.created_at AT TIME ZONE 'UTC', "
         "               'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), "
-        "       COALESCE(SUM(CASE WHEN o.type='приход' THEN o.quantity "
-        "                         WHEN o.type='расход' THEN -o.quantity "
-        "                         ELSE 0 END), 0) "
+        "       ") + db_mapping::stock + " AS stock "
         "FROM products p "
         "LEFT JOIN operations o ON o.product_id = p.id ";
 
     std::vector<std::string> params;
     if (!search.empty()) {
-        sql += "WHERE p.name ILIKE '%' || $1 || '%' ";
+        sql += "WHERE strpos(lower(p.name), lower($1)) > 0 ";
         params.push_back(search);
     }
-    sql += "GROUP BY p.id ORDER BY p.id";
+    sql += "GROUP BY p.id ";
+	if (sort.empty()) {
+    	sql += "ORDER BY p.id";
+	} else if (sort == "name") {
+    	sql += "ORDER BY p.name ASC, p.id ASC";
+	} else if (sort == "stock") {
+    	sql += "ORDER BY stock ASC, p.id ASC";
+	} else {
+    	return from_error(
+        	ApiError::validation_error({
+            	{"sort", "Допустимые значения: name, stock"}
+        	})
+    	);
+	}
 
     auto res = db.execParams(sql, params);
     if (!res.is_ok())
@@ -39,7 +51,7 @@ HttpResponse handle_list_products(DbPool& db, const std::string& search) {
         arr.push_back({
             {"id",        std::stoi(PQgetvalue(res.get(), i, 0))},
             {"name",      PQgetvalue(res.get(), i, 1)},
-            {"status",    PQgetvalue(res.get(), i, 2)},
+            {"status",    db_mapping::statusFromDb(PQgetvalue(res.get(), i, 2))},
             {"createdAt", PQgetvalue(res.get(), i, 3)},
             {"stock",     std::stoll(PQgetvalue(res.get(), i, 4))}
         });
@@ -49,18 +61,21 @@ HttpResponse handle_list_products(DbPool& db, const std::string& search) {
 
 // GET /api/products/{id}
 HttpResponse handle_get_product(DbPool& db, int product_id) {
+    HttpResponse response;
+    db.execTransaction([&](PGconn* conn) {
+        auto snapshot = DbPool::execParamsTx(conn, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ", {});
+        if (!snapshot.is_command_ok()) throw std::runtime_error("snapshot failed");
+        response = [&]() -> HttpResponse {
     std::string sql =
-        "SELECT p.id, p.name, p.status, "
+        std::string("SELECT p.id, p.name, p.status, "
         "       to_char(p.created_at AT TIME ZONE 'UTC', "
         "               'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), "
-        "       COALESCE(SUM(CASE WHEN o.type='приход' THEN o.quantity "
-        "                         WHEN o.type='расход' THEN -o.quantity "
-        "                         ELSE 0 END), 0) "
+        "       ") + db_mapping::stock + " "
         "FROM products p "
         "LEFT JOIN operations o ON o.product_id = p.id "
         "WHERE p.id = $1 GROUP BY p.id";
 
-    auto res = db.execParams(sql, { std::to_string(product_id) });
+    auto res = DbPool::execParamsTx(conn, sql, { std::to_string(product_id) });
     if (!res.is_ok())
         return from_error(ApiError::internal("DB error"));
     if (PQntuples(res.get()) == 0)
@@ -69,7 +84,7 @@ HttpResponse handle_get_product(DbPool& db, int product_id) {
     json product = {
         {"id",        std::stoi(PQgetvalue(res.get(), 0, 0))},
         {"name",      PQgetvalue(res.get(), 0, 1)},
-        {"status",    PQgetvalue(res.get(), 0, 2)},
+        {"status",    db_mapping::statusFromDb(PQgetvalue(res.get(), 0, 2))},
         {"createdAt", PQgetvalue(res.get(), 0, 3)},
         {"stock",     std::stoll(PQgetvalue(res.get(), 0, 4))}
     };
@@ -77,33 +92,25 @@ HttpResponse handle_get_product(DbPool& db, int product_id) {
     std::string opsSql =
         "SELECT id, product_id, "
         "       (SELECT name FROM products WHERE id = $1), "
-        "       type, quantity, result_status, "
+        "       type, quantity, to_status, "
         "       to_char(created_at AT TIME ZONE 'UTC', "
-        "               'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') "
+        "               'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'), from_status "
         "FROM operations WHERE product_id = $1 "
         "ORDER BY created_at DESC, id DESC";
 
-    auto ops = db.execParams(opsSql, { std::to_string(product_id) });
+    auto ops = DbPool::execParamsTx(conn, opsSql, { std::to_string(product_id) });
     if (!ops.is_ok())
         return from_error(ApiError::internal("DB error"));
 
     product["operations"] = json::array();
     for (int i = 0; i < PQntuples(ops.get()); ++i) {
-        json item;
-        item["id"]          = std::stoi(PQgetvalue(ops.get(), i, 0));
-        item["productId"]   = std::stoi(PQgetvalue(ops.get(), i, 1));
-        item["productName"] = PQgetvalue(ops.get(), i, 2);
-        item["type"]        = PQgetvalue(ops.get(), i, 3);
-        item["quantity"]    = std::stoi(PQgetvalue(ops.get(), i, 4));
-        if (PQgetisnull(ops.get(), i, 5))
-            item["resultStatus"] = nullptr;
-        else
-            item["resultStatus"] = PQgetvalue(ops.get(), i, 5);
-        item["createdAt"]   = PQgetvalue(ops.get(), i, 6);
-        product["operations"].push_back(item);
+        product["operations"].push_back(operationJson(ops.get(), i));
     }
 
     return { 200, "application/json; charset=utf-8", product.dump() };
+        }();
+    });
+    return response;
 }
 
 // POST /api/products
@@ -111,24 +118,26 @@ HttpResponse handle_create_product(DbPool& db, const std::string& raw_body) {
     auto body = nlohmann::json::parse(raw_body, nullptr, false);
     if (body.is_discarded())
         return from_error(ApiError::validation_error({{"body", "invalid JSON"}}));
+    
 
     auto v = validation::validateProductCreate(body);
     if (!v.ok())
         return from_error(ApiError::validation_error(v.errors));
-
+	const std::string name =
+    validation::normalizeName(body["name"].get<std::string>());
     auto res = db.execParams(
-        "INSERT INTO products (name) VALUES ($1) "
+        "INSERT INTO products (name, status) VALUES ($1, $2) "
         "RETURNING id, name, status, "
         "  to_char(created_at AT TIME ZONE 'UTC', "
         "          'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')",
-        { body["name"].get<std::string>() });
+        { name, db_mapping::statusToDb("на складе") });
     if (!res.is_ok())
         return from_error(ApiError::internal("DB insert error"));
 
     json product = {
         {"id",        std::stoi(PQgetvalue(res.get(), 0, 0))},
         {"name",      PQgetvalue(res.get(), 0, 1)},
-        {"status",    PQgetvalue(res.get(), 0, 2)},
+        {"status",    db_mapping::statusFromDb(PQgetvalue(res.get(), 0, 2))},
         {"createdAt", PQgetvalue(res.get(), 0, 3)},
         {"stock",     0}
     };
