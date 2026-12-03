@@ -1,6 +1,6 @@
 import {type Goods} from "./components/table_goots_register/TableGootsRegister";
 import {type Jornals} from "./components/jornal/Jornal";
-const API_URL = "http://localhost:3000/api";
+const API_URL = "/api";
 
 
 

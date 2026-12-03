@@ -16,4 +16,4 @@ kubectl apply -f deployment.yml
 
 pkill -f "port-forward" || true
 kubectl port-forward service/frontend-service 30000:80 > /dev/null 2>&1 &
-##kubectl port-forward service/backend-service 30080:8080 > /dev/null 2>&1 &
+#kubectl port-forward service/backend-service 30080:8080 > /dev/null 2>&1 &

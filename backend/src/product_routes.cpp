@@ -19,8 +19,8 @@ HttpResponse handle_list_products(DbPool& db,const std::string& search,const std
         "       to_char(p.created_at AT TIME ZONE 'UTC', "
         "               'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), "
         "       ") + db_mapping::stock + " AS stock "
-        "FROM products p "
-        "LEFT JOIN operations o ON o.product_id = p.id ";
+        "FROM test_products p "
+        "LEFT JOIN test_operations o ON o.product_id = p.id ";
 
     std::vector<std::string> params;
     if (!search.empty()) {
@@ -71,8 +71,8 @@ HttpResponse handle_get_product(DbPool& db, int product_id) {
         "       to_char(p.created_at AT TIME ZONE 'UTC', "
         "               'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), "
         "       ") + db_mapping::stock + " "
-        "FROM products p "
-        "LEFT JOIN operations o ON o.product_id = p.id "
+        "FROM test_products p "
+        "LEFT JOIN test_operations o ON o.product_id = p.id "
         "WHERE p.id = $1 GROUP BY p.id";
 
     auto res = DbPool::execParamsTx(conn, sql, { std::to_string(product_id) });
@@ -91,11 +91,11 @@ HttpResponse handle_get_product(DbPool& db, int product_id) {
 
     std::string opsSql =
         "SELECT id, product_id, "
-        "       (SELECT name FROM products WHERE id = $1), "
+        "       (SELECT name FROM test_products WHERE id = $1), "
         "       type, quantity, to_status, "
         "       to_char(created_at AT TIME ZONE 'UTC', "
         "               'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'), from_status "
-        "FROM operations WHERE product_id = $1 "
+        "FROM test_operations WHERE product_id = $1 "
         "ORDER BY created_at DESC, id DESC";
 
     auto ops = DbPool::execParamsTx(conn, opsSql, { std::to_string(product_id) });
@@ -126,7 +126,7 @@ HttpResponse handle_create_product(DbPool& db, const std::string& raw_body) {
 	const std::string name =
     validation::normalizeName(body["name"].get<std::string>());
     auto res = db.execParams(
-        "INSERT INTO products (name, status) VALUES ($1, $2) "
+        "INSERT INTO test_products (name, status) VALUES ($1, $2) "
         "RETURNING id, name, status, "
         "  to_char(created_at AT TIME ZONE 'UTC', "
         "          'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')",
@@ -146,7 +146,7 @@ HttpResponse handle_create_product(DbPool& db, const std::string& raw_body) {
 
 // DELETE /api/products/{id}
 HttpResponse handle_delete_product(DbPool& db, int product_id) {
-    auto res = db.execParams("DELETE FROM products WHERE id = $1",
+    auto res = db.execParams("DELETE FROM test_products WHERE id = $1",
                              { std::to_string(product_id) });
     if (!res.is_command_ok())
         return from_error(ApiError::internal("DB error"));
