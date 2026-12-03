@@ -1,30 +1,55 @@
+
 import { useState, type FormEvent } from "react";
+import type { Goods } from "../table_goots_register/TableGootsRegister";
 
 export type Status = "На складе" | "выдано" | "в резерве";
 
 interface MovingProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit?: (status: Status) => void;
+  goods: Goods[];
+  onSubmit?: (
+    productId: number,
+    quantity: number,
+    status: Status
+  ) => void | Promise<void>;
 }
 
 export function Moving({
   isOpen,
   onClose,
+  goods,
   onSubmit,
 }: MovingProps) {
-  const [productName, setProductName] = useState<string>("");
-  const [status, setStatus] = useState<Status | "">("");  // хук внутри компонента
-  const [error, setError] = useState<string>("");
+  const [productId, setProductId] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [status, setStatus] = useState<Status | "">("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: FormEvent) => {
+  const selectedProduct = goods.find(
+    (product) => product.id === Number(productId)
+  );
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    const name = productName.trim();
-    if (name === "") {
-      setError("Введите наименование товара");
+    const qty = Number(quantity);
+
+    if (!productId || !selectedProduct) {
+      setError("Выберите товар");
+      return;
+    }
+
+    if (!quantity.trim() || !Number.isInteger(qty) || qty <= 0) {
+      setError("Введите корректное количество");
+      return;
+    }
+
+    if (qty > selectedProduct.remains) {
+      setError("Недостаточно товара на складе");
       return;
     }
 
@@ -33,9 +58,22 @@ export function Moving({
       return;
     }
 
-    setError("");
-    onSubmit?.(status);
-    onClose();
+    try {
+      setSubmitting(true);
+      setError("");
+
+      await onSubmit?.(selectedProduct.id, qty, status);
+
+      setProductId("");
+      setQuantity("1");
+      setStatus("");
+      onClose();
+    } catch (e) {
+      console.error("Ошибка перемещения:", e);
+      setError("Не удалось выполнить перемещение");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -61,39 +99,65 @@ export function Moving({
           boxSizing: "border-box",
         }}
       >
-        
-        <h3>Перемещение: {productName}</h3>
+        <h3>Перемещение товара</h3>
+
         <label>
           Наименование товара:
-          <input
-            type="text"
-            value={productName}
+          <select
+            value={productId}
             onChange={(e) => {
-              setProductName(e.target.value);
-              if (error) setError("");
+              setProductId(e.target.value);
+              setError("");
             }}
-            placeholder="Введите имя товара"
+          >
+            <option value="">Выберите товар</option>
+            {goods.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.name} (остаток: {product.remains})
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Количество:
+          <input
+            type="number"
+            min="1"
+            step="1"
+            value={quantity}
+            onChange={(e) => {
+              setQuantity(e.target.value);
+              setError("");
+            }}
           />
-          Статус:
+        </label>
+
+        <label>
+          Новый статус:
           <select
             value={status}
             onChange={(e) => {
               setStatus(e.target.value as Status | "");
-              if (error) setError("");
+              setError("");
             }}
           >
-            <option value="" disabled>
-              – Выберите статус –
-            </option>
+            <option value="">Выберите статус</option>
             <option value="На складе">На складе</option>
             <option value="выдано">Выдано</option>
             <option value="в резерве">В резерве</option>
           </select>
         </label>
-        {error && <span>{error}</span>}
+
+        {error && (
+          <span style={{ color: "red" }}>{error}</span>
+        )}
 
         <div>
-          <button type="submit">Перемещение</button>
+          <button type="submit" disabled={submitting}>
+            {submitting ? "Отправка..." : "Переместить"}
+          </button>
+
           <button type="button" onClick={onClose}>
             Отмена
           </button>

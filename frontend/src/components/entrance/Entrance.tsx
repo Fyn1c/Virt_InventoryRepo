@@ -1,79 +1,176 @@
+
 import { useState, type FormEvent } from "react";
+import type { Goods } from "../table_goots_register/TableGootsRegister";
 
 interface EntranceProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit?: (quantity: number) => void;
+  goods: Goods[];
+  onSubmit: (data: {
+    productId?: number;
+    newProductName?: string;
+    quantity: number;
+  }) => Promise<void>;
 }
-
 
 export function Entrance({
   isOpen,
   onClose,
+  goods,
   onSubmit,
 }: EntranceProps) {
-  const [productName, setProductName] = useState<string>("");
-  const [quantity, setQuantity] = useState<string>("1");
-  const [error, setError] = useState<string>("");
+  const [mode, setMode] = useState<"existing" | "new">("existing");
+  const [productId, setProductId] = useState("");
+  const [productName, setProductName] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
     const qty = Number(quantity);
 
-    setError("");
-    onSubmit?.(qty);
-    onClose();
+    if (mode === "existing" && !productId) {
+      setError("Выберите товар");
+      return;
+    }
+
+    if (mode === "new" && !productName.trim()) {
+      setError("Введите наименование товара");
+      return;
+    }
+
+    if (
+      quantity.trim() === "" ||
+      !Number.isInteger(qty) ||
+      qty <= 0
+    ) {
+      setError("Количество должно быть целым числом больше нуля");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      setError("");
+
+      await onSubmit({
+        ...(mode === "existing"
+          ? { productId: Number(productId) }
+          : { newProductName: productName.trim() }),
+        quantity: qty,
+      });
+
+      setProductId("");
+      setProductName("");
+      setQuantity("1");
+      setMode("existing");
+      onClose();
+    } catch (e) {
+      console.error("Ошибка прихода:", e);
+      setError("Не удалось выполнить приход");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  return (   
+  return (
     <div
-        style={{
-            position:"fixed",
-            inset:0,
-            display:"flex",
-            alignItems:"center",
-            justifyContent:"center",
-            zIndex:1000,
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
-        }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: 1000,
+        backgroundColor: "rgba(0, 0, 0, 0.5)",
+      }}
     >
-      <form onSubmit={handleSubmit}
+      <form
+        onSubmit={handleSubmit}
         style={{
-            background: "#fff",
-            padding: 24,
-            borderRadius: 8,
-            width: "100%",
-            maxWidth: 400,
-            boxSizing: "border-box",
+          background: "#fff",
+          padding: 24,
+          borderRadius: 8,
+          width: "100%",
+          maxWidth: 400,
+          boxSizing: "border-box",
         }}
       >
-        <h3>Приход: {productName}</h3>
+        <h3>Приход товара</h3>
+
         <label>
-          Наименование товара:
-          <input
-            type="text"
-            value={productName}
+          Тип товара:
+          <select
+            value={mode}
             onChange={(e) => {
-              setProductName(e.target.value);
-              if (error) setError("");
+              setMode(e.target.value as "existing" | "new");
+              setError("");
             }}
-            placeholder="Введите имя товара"
-          />
+          >
+            <option value="existing">Существующий товар</option>
+            <option value="new">Новый товар</option>
+          </select>
+        </label>
+
+        {mode === "existing" ? (
+          <label>
+            Наименование товара:
+            <select
+              value={productId}
+              onChange={(e) => {
+                setProductId(e.target.value);
+                setError("");
+              }}
+            >
+              <option value="">Выберите товар</option>
+              {goods.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label>
+            Наименование нового товара:
+            <input
+              type="text"
+              value={productName}
+              onChange={(e) => {
+                setProductName(e.target.value);
+                setError("");
+              }}
+              placeholder="Введите название товара"
+            />
+          </label>
+        )}
+
+        <label>
           Количество:
           <input
             type="number"
+            min="1"
+            step="1"
             value={quantity}
             onChange={(e) => {
               setQuantity(e.target.value);
+              setError("");
             }}
           />
         </label>
-        {error && <span>{error}</span>}
+
+        {error && (
+          <span style={{ color: "red" }}>{error}</span>
+        )}
 
         <div>
-          <button type="submit">Приход</button>
+          <button type="submit" disabled={submitting}>
+            {submitting ? "Отправка..." : "Приход"}
+          </button>
+
           <button type="button" onClick={onClose}>
             Отмена
           </button>

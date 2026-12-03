@@ -1,21 +1,23 @@
-import { useState, type FormEvent } from "react";
 
-interface HeaderProps {
+import { useState, type FormEvent, type ChangeEvent } from "react";
+
+interface SearchProps {
   onSearch: (query: string) => void;
+  initialValue?: string;
 }
 
-export function Search({ onSearch }: HeaderProps) {
-  const [query, setQuery] = useState("");
+export function Search({ onSearch, initialValue = "" }: SearchProps) {
+  const [query, setQuery] = useState(initialValue);
 
-  const SearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setQuery(value);
-    onSearch(value); // отдаём строку родителю на каждый ввод
+    onSearch(value);
   };
 
-  const SearchSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    onSearch(query); // на случай, если поиск по кнопке
+    onSearch(query);
   };
 
   return (
@@ -31,12 +33,12 @@ export function Search({ onSearch }: HeaderProps) {
     >
       <h3 style={{ margin: 0 }}>Склад</h3>
 
-      <form onSubmit={SearchSubmit}>
+      <form onSubmit={handleSubmit}>
         <input
           type="text"
           value={query}
-          onChange={SearchChange}
-          placeholder="Поиск по наименованию…"
+          onChange={handleChange}
+          placeholder="Поиск по наименованию..."
         />
       </form>
     </header>

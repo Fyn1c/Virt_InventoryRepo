@@ -1,7 +1,7 @@
-import React from 'react';
+  import React from 'react';
 //import './table.css';
 
-type Jornals = {
+export type Jornals = {
   id: number;
   date: string;
   name: string;
