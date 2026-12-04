@@ -12,6 +12,8 @@ minikube image load database-container:latest
 minikube image load backend-container:latest
 minikube image load frontend-container:latest
 
+kubectl create secret generic db-secret --from-env-file=secret.env --dry-run=client -o yaml | kubectl apply -f -
+
 kubectl apply -f deployment.yml
 
 pkill -f "port-forward" || true
