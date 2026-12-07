@@ -84,13 +84,13 @@ bool isOperationType(const std::string& s) {
 }
 
 std::optional<OperationType> parseOperationType(const std::string& s) {
-    if (s == "приход") {
+    if (s == "приход" || s == "income") {
         return OperationType::Income;
     }
-    if (s == "расход") {
+    if (s == "расход" || s == "write_down") {
         return OperationType::Expense;
     }
-    if (s == "перемещение") {
+    if (s == "перемещение" || s == "moving") {
         return OperationType::Move;
     }
     return std::nullopt;
@@ -176,10 +176,16 @@ OperationValidation validateOperationCreate(const nlohmann::json& body) {
         if (!body.contains("targetStatus") || body["targetStatus"].is_null()) {
             r.add("targetStatus",
                   "для перемещения обязательно указать новый статус");
-        } else if (!body["targetStatus"].is_string()) {
+        } else if (!body["targetStatus"].is_string() && !body["targetStatus"].is_number_integer()) {
             r.add("targetStatus", "статус должен быть строкой");
         } else {
-            const std::string s = body["targetStatus"].get<std::string>();
+            std::string s;
+            if (body["targetStatus"].is_number_integer()) {
+                if (body["targetStatus"] == 1) s = "на складе";
+                if (body["targetStatus"] == 2) s = "выдано";
+                if (body["targetStatus"] == 3) s = "в резерве";
+            } else s = body["targetStatus"].get<std::string>();
+            if (s == "На складе") s = "на складе";
             if (!isStorageStatus(s)) {
                 r.add("targetStatus",
                       "статус должен быть одним из: на складе, выдано, в "

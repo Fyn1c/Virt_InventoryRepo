@@ -28,14 +28,17 @@ try:
     p=product('Стол письменный '+token); other=product('Стул '+token)
     assert call('GET',p)['stock']==0
     op(p,'расход',1,400)
-    op(p,'приход',7)
+    income=op(p,'income',7)
+    assert income['name'] and income['date'] and income['type']=='приход'
+    assert call('GET',p)['remains']==7
     before=call('GET',p)
     assert op(p,'расход',8,400)['code']=='insufficient_stock'
     assert call('GET',p)==before
     for q in (0,-1,1.5,100001,2**64-1): op(p,'приход',q,400)
-    op(p,'расход',5); assert call('GET',p)['stock']==2
+    op(p,'write_down',5); assert call('GET',p)['stock']==2
     op(p,'расход',2); assert call('GET',p)['stock']==0
-    move=op(p,'перемещение',1,targetStatus='в резерве')
+    move=op(p,'moving',1,targetStatus=3)
+    assert move['status']=='на складе → в резерве' and move['statusId']==3
     assert move['fromStatus']=='на складе' and move['toStatus']=='в резерве'
     assert call('GET',p)['status']=='в резерве' and call('GET',p)['stock']==0
     assert move['id'] in [o['id'] for o in call('GET',p)['operations']]

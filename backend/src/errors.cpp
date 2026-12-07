@@ -21,8 +21,9 @@ ApiError ApiError::not_found(const std::string& what) {
     return {404, "not_found", what, {}};
 }
 ApiError ApiError::insufficient_stock(const std::string& message) {
-    return {400, "insufficient_stock", message, {}};
+    return {400, "insufficient_stock", message, {{"quantity", message}}};
 }
 ApiError ApiError::internal(const std::string& message) {
     return {500, "internal_error", message, {}};
 }
+

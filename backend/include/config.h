@@ -15,11 +15,7 @@ struct Config {
 
     static Config from_env() {
         Config cfg;
-        if (const char* v = std::getenv("PORT")) {
-            std::size_t end=0; int port=std::stoi(v,&end);
-            if (end!=std::string(v).size() || port<1 || port>65535) throw std::invalid_argument("Invalid PORT");
-            cfg.port=static_cast<unsigned short>(port);
-        }
+        if (const char* v = std::getenv("PORT")) cfg.port = static_cast<unsigned short>(std::stoi(v));
         if (const char* v = std::getenv("DB_HOST")) cfg.db_host = v;
         if (const char* v = std::getenv("DB_PORT")) cfg.db_port = v;
         if (const char* v = std::getenv("DB_NAME")) cfg.db_name = v;
@@ -29,12 +25,7 @@ struct Config {
     }
 
     std::string db_connection_string() const {
-        auto quote=[](const std::string& value){
-            std::string out="'";
-            for(char c:value){if(c=='\\'||c=='\'')out+='\\';out+=c;}
-            return out+"'";
-        };
-        return "host="+quote(db_host)+" port="+quote(db_port)+" dbname="+quote(db_name)+
-               " user="+quote(db_user)+" password="+quote(db_password)+" connect_timeout=5";
+        return "host=" + db_host + " port=" + db_port + " dbname=" + db_name +
+               " user=" + db_user + " password=" + db_password;
     }
 };
