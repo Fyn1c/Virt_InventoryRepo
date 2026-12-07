@@ -1,3 +1,4 @@
+#include "sql_queries.hpp"
 #include "../include/product_routes.h"
 
 #include <nlohmann/json.hpp>
@@ -18,34 +19,10 @@ HttpResponse from_error(const ApiError& e) {
 // GET /api/products?search=
 HttpResponse handle_list_products(DbPool& db, const std::string& search,
                                   const std::string& sort) {
-    std::string sql = std::string(
-                          "SELECT p.id, p.name, p.status, "
-                          "       to_char(p.created_at AT TIME ZONE 'UTC', "
-                          "               'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), "
-                          "       ") +
-                      db_mapping::stock +
-                      " AS stock "
-                      "FROM test_products p "
-                      "LEFT JOIN test_operations o ON o.product_id = p.id ";
-
-    std::vector<std::string> params;
-    if (!search.empty()) {
-        sql += "WHERE strpos(lower(p.name), lower($1)) > 0 ";
-        params.push_back(search);
+    if (!sort.empty() && sort != "name" && sort != "stock") {
+        return from_error(ApiError::validation_error({{"sort", "Допустимые значения: name, stock"}}));
     }
-    sql += "GROUP BY p.id ";
-    if (sort.empty()) {
-        sql += "ORDER BY p.id";
-    } else if (sort == "name") {
-        sql += "ORDER BY p.name ASC, p.id ASC";
-    } else if (sort == "stock") {
-        sql += "ORDER BY stock ASC, p.id ASC";
-    } else {
-        return from_error(ApiError::validation_error(
-            {{"sort", "Допустимые значения: name, stock"}}));
-    }
-
-    auto res = db.execParams(sql, params);
+    auto res = db.execParams(sql_queries::products_list, {search, sort});
     if (!res.is_ok()) {
         return from_error(ApiError::internal("DB error"));
     }
@@ -57,7 +34,7 @@ HttpResponse handle_list_products(DbPool& db, const std::string& search,
              {"name", PQgetvalue(res.get(), i, 1)},
              {"status", db_mapping::statusFromDb(PQgetvalue(res.get(), i, 2))},
              {"createdAt", PQgetvalue(res.get(), i, 3)},
-             {"stock", std::stoll(PQgetvalue(res.get(), i, 4))}});
+             {"stock", std::stoll(PQgetvalue(res.get(), i, 4))}, {"remains", std::stoll(PQgetvalue(res.get(), i, 4))}, {"actions", ""}, {"statusId", db_mapping::statusId(PQgetvalue(res.get(), i, 2))}});
     }
     return {200, "application/json; charset=utf-8", arr.dump()};
 }
@@ -67,25 +44,12 @@ HttpResponse handle_get_product(DbPool& db, int product_id) {
     HttpResponse response;
     db.execTransaction([&](PGconn* conn) {
         auto snapshot = DbPool::execParamsTx(
-            conn, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ", {});
+            conn, sql_queries::snapshot, {});
         if (!snapshot.is_command_ok()) {
             throw std::runtime_error("snapshot failed");
         }
         response = [&]() -> HttpResponse {
-            std::string sql =
-                std::string(
-                    "SELECT p.id, p.name, p.status, "
-                    "       to_char(p.created_at AT TIME ZONE 'UTC', "
-                    "               'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), "
-                    "       ") +
-                db_mapping::stock +
-                " "
-                "FROM test_products p "
-                "LEFT JOIN test_operations o ON o.product_id = p.id "
-                "WHERE p.id = $1 GROUP BY p.id";
-
-            auto res =
-                DbPool::execParamsTx(conn, sql, {std::to_string(product_id)});
+            auto res = DbPool::execParamsTx(conn, sql_queries::product_get, {std::to_string(product_id)});
             if (!res.is_ok()) {
                 return from_error(ApiError::internal("DB error"));
             }
@@ -98,17 +62,10 @@ HttpResponse handle_get_product(DbPool& db, int product_id) {
                             {"status", db_mapping::statusFromDb(
                                            PQgetvalue(res.get(), 0, 2))},
                             {"createdAt", PQgetvalue(res.get(), 0, 3)},
-                            {"stock", std::stoll(PQgetvalue(res.get(), 0, 4))}};
+                            {"stock", std::stoll(PQgetvalue(res.get(), 0, 4))}, {"remains", std::stoll(PQgetvalue(res.get(), 0, 4))}, {"actions", ""}, {"statusId", db_mapping::statusId(PQgetvalue(res.get(), 0, 2))}};
 
             std::string opsSql =
-                "SELECT id, product_id, "
-                "       (SELECT name FROM test_products WHERE id = $1), "
-                "       type, quantity, to_status, "
-                "       to_char(created_at AT TIME ZONE 'UTC', "
-                "               'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'), "
-                "from_status "
-                "FROM test_operations WHERE product_id = $1 "
-                "ORDER BY created_at DESC, id DESC";
+                sql_queries::product_operations;
 
             auto ops = DbPool::execParamsTx(conn, opsSql,
                                             {std::to_string(product_id)});
@@ -142,10 +99,7 @@ HttpResponse handle_create_product(DbPool& db, const std::string& raw_body) {
     const std::string name =
         validation::normalizeName(body["name"].get<std::string>());
     auto res = db.execParams(
-        "INSERT INTO test_products (name, status) VALUES ($1, $2) "
-        "RETURNING id, name, status, "
-        "  to_char(created_at AT TIME ZONE 'UTC', "
-        "          'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')",
+        sql_queries::product_create,
         {name, db_mapping::statusToDb("на складе")});
     if (!res.is_ok()) {
         return from_error(ApiError::internal("DB insert error"));
@@ -156,13 +110,13 @@ HttpResponse handle_create_product(DbPool& db, const std::string& raw_body) {
         {"name", PQgetvalue(res.get(), 0, 1)},
         {"status", db_mapping::statusFromDb(PQgetvalue(res.get(), 0, 2))},
         {"createdAt", PQgetvalue(res.get(), 0, 3)},
-        {"stock", 0}};
+        {"stock", 0}, {"remains", 0}, {"actions", ""}, {"statusId", db_mapping::statusId(PQgetvalue(res.get(), 0, 2))}};
     return {201, "application/json; charset=utf-8", product.dump()};
 }
 
 // DELETE /api/products/{id}
 HttpResponse handle_delete_product(DbPool& db, int product_id) {
-    auto res = db.execParams("DELETE FROM test_products WHERE id = $1",
+    auto res = db.execParams(sql_queries::product_delete,
                              {std::to_string(product_id)});
     if (!res.is_command_ok()) {
         return from_error(ApiError::internal("DB error"));

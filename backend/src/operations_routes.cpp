@@ -1,3 +1,4 @@
+#include "sql_queries.hpp"
 #include "operations_routes.hpp"
 
 #include <stdexcept>
@@ -15,8 +16,7 @@ struct InsufficientStock {};
 std::int64_t computeStockOn(PGconn* conn, int id) {
     auto r = DbPool::execParamsTx(
         conn,
-        std::string("SELECT ") + db_mapping::stock +
-            " FROM test_operations o WHERE o.product_id=$1",
+        sql_queries::product_stock,
         {std::to_string(id)});
     if (!r.is_ok() || PQntuples(r.get()) != 1) {
         throw std::runtime_error("stock query failed");
@@ -41,7 +41,7 @@ HttpResponse handle_create_operation(DbPool& db, int product_id,
         db.execTransaction([&](PGconn* conn) {
             const auto id = std::to_string(product_id);
             auto lock = DbPool::execParamsTx(
-                conn, "SELECT status FROM test_products WHERE id=$1 FOR UPDATE",
+                conn, sql_queries::product_lock,
                 {id});
             if (!lock.is_ok()) {
                 throw std::runtime_error("product lock failed");
@@ -59,7 +59,7 @@ HttpResponse handle_create_operation(DbPool& db, int product_id,
                 move ? db_mapping::statusToDb(*req.targetStatus) : "";
             if (move) {
                 auto upd = DbPool::execParamsTx(
-                    conn, "UPDATE test_products SET status=$1 WHERE id=$2",
+                    conn, sql_queries::product_status,
                     {target, id});
                 if (!upd.is_command_ok()) {
                     throw std::runtime_error("update failed");
@@ -67,13 +67,7 @@ HttpResponse handle_create_operation(DbPool& db, int product_id,
             }
             auto ins = DbPool::execParamsTx(
                 conn,
-                "INSERT INTO "
-                "test_operations(product_id,type,quantity,from_status,to_"
-                "status) VALUES ($1,$2,$3,NULLIF($4,''),NULLIF($5,'')) "
-                "RETURNING id,product_id,(SELECT name FROM test_products WHERE "
-                "id=$1),type,quantity,to_status,"
-                "to_char(created_at AT TIME ZONE "
-                "'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'),from_status",
+                sql_queries::operation_create,
                 {id,
                  move      ? "move"
                  : expense ? "out"
@@ -94,11 +88,7 @@ HttpResponse handle_create_operation(DbPool& db, int product_id,
 }
 HttpResponse handle_list_operations(DbPool& db) {
     auto r = db.execParams(
-        "SELECT o.id,o.product_id,p.name,o.type,o.quantity,o.to_status,"
-        "to_char(o.created_at AT TIME ZONE "
-        "'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'),o.from_status "
-        "FROM test_operations o JOIN test_products p ON p.id=o.product_id "
-        "ORDER BY o.created_at DESC,o.id DESC",
+        sql_queries::operations_list,
         {});
     if (!r.is_ok()) {
         return from_error(ApiError::internal("DB query error"));
