@@ -1,0 +1,8 @@
+# Backend: API и проверка
+Используются test_products/test_operations: это текущие таблицы с seed-данными. SQL в backend/sql встраивается CMake в бинарник; существующие database/*.sql и Dockerfile не меняются. Запросы параметризованы. Остаток вычисляется SQL; операции блокируют строку товара FOR UPDATE в транзакции READ COMMITTED. Карточка читается в REPEATABLE READ. Перемещение не меняет остаток. Количество перемещения необязательно (по ТЗ), при отсутствии сохраняется 1 для совместимости прежнего API.
+
+API сохраняет stock/createdAt/productName/resultStatus и добавляет remains/date/name/status/actions/statusId. Статусы строковые для текущего React; statusId: 1 — на складе, 2 — выдано, 3 — в резерве. Принимаются оба набора типов: income/write_down/moving и приход/расход/перемещение. targetStatus принимает строку или числовой ID. Журнал показывает переход статусов. actions — пустая строка, кнопки реализуются фронтендом.
+
+Из корня репозитория: `docker build -t backend-container:latest ./backend`. После запуска и port-forward: `python3 backend/tests/api_test.py http://localhost:8080`. Тест создаёт и удаляет собственные товары, использовать тестовую БД. Для C++ тестов: `cmake -S backend -B backend/build && cmake --build backend/build && ctest --test-dir backend/build --output-on-failure`.
+
+Ограничения: статика отдаётся backend при наличии FRONTEND_DIST или ../frontend/dist, но текущий Dockerfile не копирует её, а nginx обслуживает фронтенд отдельно. Карточка, кнопки удаления и вывод полевых ошибок требуют правок React, не включены. Сборка и интеграционные тесты в среде подготовки не подтверждены.

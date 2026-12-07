@@ -59,6 +59,7 @@ compile_commands.json
 
 # vcpkg
 vcpkg_installed/
+vcpkg/
 
 # debug information files
 *.dwo
@@ -84,5 +85,6 @@ dist-ssr
 .vscode/
 ./backend/src/routes/seed.cpp
 
+.DS_Store
 
 secret.env
