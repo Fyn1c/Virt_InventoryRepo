@@ -19,8 +19,21 @@ spec:
         ports:
         - containerPort: 5432
         env:
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: DB_NAME
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: DB_USER
         - name: POSTGRES_PASSWORD
-          value: "admin"
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: DB_PASSWORD
 ---
 apiVersion: v1
 kind: Service
@@ -53,9 +66,9 @@ spec:
         imagePullPolicy: Never
         ports:
         - containerPort: 8080 
-        env:
-        - name: DB_HOST
-          value: "database-service" 
+        envFrom:
+        - secretRef:
+            name: db-secret
 ---
 apiVersion: v1
 kind: Service
