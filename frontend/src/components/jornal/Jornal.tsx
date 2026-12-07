@@ -45,7 +45,7 @@ export const Jornal: React.FC<Props> = ({ data, goods }) => {
       <tbody>
         {data.length === 0 ? (
           <tr>
-            <td colSpan={6}>Операций пока нет</td>
+            <td colSpan={6} className="empty-row">Операций пока нет</td>
           </tr>
         ) : (
           data.map((item) => {
@@ -62,8 +62,12 @@ export const Jornal: React.FC<Props> = ({ data, goods }) => {
                 <td>
                   {product?.name ?? `Товар #${item.productId}`}
                 </td>
-                <td>{getOperationName(item.type)}</td>
-                <td>{item.quantity}</td>
+                <td>
+                  <span className={`badge badge-${item.type}`}>
+                    {getOperationName(item.type)}
+                  </span>
+                </td>
+                <td className="num">{item.quantity}</td>
                 <td>{item.targetStatus || "—"}</td>
               </tr>
             );

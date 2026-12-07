@@ -28,15 +28,15 @@ export const TableGootsRegister: React.FC<Props> = ({ data }) => {
       <tbody>
         {data.length === 0 ? (
           <tr>
-            <td colSpan={5}>Товары не найдены</td>
+            <td colSpan={5} className="empty-row">Товары не найдены</td>
           </tr>
         ) : (
           data.map((item) => (
             <tr key={item.id}>
               <td>{item.id}</td>
               <td>{item.name}</td>
-              <td>{item.status || "—"}</td>
-              <td>{item.remains ?? 0}</td>
+              <td>{item.status ? <span className="badge">{item.status}</span> : "—"}</td>
+              <td className="num">{item.remains ?? 0}</td>
               <td>{item.actions || "—"}</td>
             </tr>
           ))

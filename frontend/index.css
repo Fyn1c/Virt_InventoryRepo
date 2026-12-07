@@ -1,0 +1,304 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
+
+:root {
+  --bg: #0b0b1a;
+  --surface: #14142b;
+  --surface-2: #1b1b3a;
+  --border: #2c2c52;
+  --accent: #7c4dff;
+  --accent-hover: #6a3df0;
+  --lavender: #b8bdff;
+  --text: #f2f2fa;
+  --muted: #9a9ac4;
+  --danger: #ff6b8a;
+  --radius: 14px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  background: var(--bg);
+  font-family: "Manrope", "Segoe UI", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- кнопки (общая база, работает и внутри модальных окон) ---------- */
+button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 10px 18px;
+  background: var(--accent);
+  color: #fff;
+  transition: background 0.15s, border-color 0.15s, transform 0.05s;
+}
+button:hover { background: var(--accent-hover); }
+button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--lavender);
+  outline-offset: 2px;
+}
+
+.btn-light { background: var(--lavender); color: #1a1a3a; }
+.btn-light:hover { background: #cfd2ff; }
+
+.btn-outline {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--lavender);
+}
+.btn-outline:hover { background: rgba(184, 189, 255, 0.12); }
+
+.btn-danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: rgba(255, 107, 138, 0.5);
+}
+.btn-danger:hover { background: rgba(255, 107, 138, 0.12); }
+
+/* ---------- каркас ---------- */
+.app {
+  min-height: 100vh;
+  color: var(--text);
+  background:
+    radial-gradient(900px 500px at 105% -10%, rgba(124, 77, 255, 0.28), transparent 60%),
+    radial-gradient(700px 400px at -10% 110%, rgba(124, 77, 255, 0.22), transparent 60%),
+    var(--bg);
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ---------- шапка ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 22px 0;
+  flex-wrap: wrap;
+  color: var(--text);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.tabs { display: flex; gap: 6px; }
+
+.tab {
+  background: transparent;
+  color: var(--muted);
+  padding: 8px 16px;
+  border-radius: 10px;
+}
+.tab:hover { background: var(--surface); color: var(--text); }
+.tab.active { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+
+.search-slot { margin-left: auto; min-width: 240px; }
+
+/* поля ввода в шапке и в таблице */
+.topbar input,
+.panel input,
+.panel select,
+.modal input,
+.modal select {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.topbar input::placeholder,
+.modal input::placeholder { color: var(--muted); }
+.topbar input:focus,
+.modal input:focus,
+.modal select:focus { border-color: var(--accent); }
+.search-form { margin: 0; }
+.topbar button { padding: 10px 16px; }
+
+/* ---------- hero ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: 32px;
+  padding: 24px 0 40px;
+}
+
+.hero h1 {
+  margin: 0 0 16px;
+  font-size: clamp(34px, 5vw, 56px);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.hero p {
+  margin: 0 0 28px;
+  max-width: 460px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: #d4d4ee;
+}
+
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 32px; }
+.actions button { padding: 14px 26px; font-size: 16px; border-radius: 14px; }
+
+.stats { display: flex; gap: 0; }
+.stat { padding: 0 24px; border-left: 1px solid var(--border); }
+.stat:first-child { padding-left: 0; border-left: 0; }
+.stat b { display: block; font-size: 28px; font-weight: 800; }
+.stat span { font-size: 14px; color: var(--muted); }
+
+.hero-art svg { width: 100%; height: auto; display: block; }
+
+/* ---------- панель с таблицей ---------- */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 8px 8px 12px;
+  margin-bottom: 48px;
+  overflow-x: auto;
+  color: var(--text);
+}
+
+.panel-msg { padding: 40px 24px; text-align: center; color: var(--muted); }
+.panel-msg.error { color: var(--danger); }
+.panel-msg button { margin-left: 12px; }
+
+.panel table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: transparent;
+}
+.panel th {
+  text-align: left;
+  padding: 14px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.panel td {
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid rgba(44, 44, 82, 0.6);
+  background: transparent;
+  color: var(--text);
+}
+.panel tbody tr:hover td { background: var(--surface-2); }
+.panel tbody tr:last-child td { border-bottom: 0; }
+
+/* модальные окна, если они сделаны через <dialog> */
+dialog {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 24px;
+}
+dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); }
+
+/* ---------- модальные окна ---------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(5, 5, 15, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.modal {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.modal h3 { margin: 0; font-size: 22px; font-weight: 800; }
+
+.modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.modal select option { background: var(--surface); color: var(--text); }
+
+.form-error {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--danger);
+  background: rgba(255, 107, 138, 0.1);
+  border: 1px solid rgba(255, 107, 138, 0.3);
+}
+
+.modal-actions { display: flex; gap: 12px; margin-top: 4px; }
+.modal-actions button { flex: 1; padding: 12px 18px; }
+
+/* ---------- бейджи и пустые строки ---------- */
+.badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lavender);
+  background: rgba(184, 189, 255, 0.12);
+  white-space: nowrap;
+}
+.badge-income { color: #7ee6b0; background: rgba(126, 230, 176, 0.12); }
+.badge-write_down { color: var(--danger); background: rgba(255, 107, 138, 0.12); }
+.badge-moving { color: var(--lavender); background: rgba(124, 77, 255, 0.2); }
+
+.panel td.num { font-variant-numeric: tabular-nums; font-weight: 700; }
+.panel td.empty-row { padding: 40px 16px; text-align: center; color: var(--muted); }
+.panel tbody tr:hover td.empty-row { background: transparent; }
+
+@media (max-width: 860px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-art { order: -1; max-width: 420px; }
+  .search-slot { margin-left: 0; width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
