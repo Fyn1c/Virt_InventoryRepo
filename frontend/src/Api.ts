@@ -1,14 +1,12 @@
-import {type Goods} from "./components/table_goots_register/TableGootsRegister";
-import {type Jornals} from "./components/jornal/Jornal";
-const API_URL = "/api";
+import type { Goods } from "./components/table_goots_register/TableGootsRegister";
+import type { Jornals } from "./components/jornal/Jornal";
 
-
+const API_URL = "http://localhost:3000/api";
 
 export interface StatusesResponse {
   statuses: string[];
 }
 
-// Общая обработка HTTP-ответов
 async function request<T>(
   url: string,
   options?: RequestInit
@@ -17,9 +15,7 @@ async function request<T>(
 
   if (!response.ok) {
     const message = await response.text();
-    throw new Error(
-      message || `Ошибка сервера: ${response.status}`
-    );
+    throw new Error(message || `Ошибка сервера: ${response.status}`);
   }
 
   if (response.status === 204) {
@@ -29,9 +25,9 @@ async function request<T>(
   return response.json() as Promise<T>;
 }
 
-// 1. Получение списка товаров
+// Получить товары
 export async function getProducts(
-  search: string = ""
+  search = ""
 ): Promise<Goods[]> {
   const params = new URLSearchParams();
 
@@ -44,7 +40,7 @@ export async function getProducts(
   );
 }
 
-// 2. Создание нового товара
+// Создать товар
 export async function createProduct(
   name: string
 ): Promise<Goods> {
@@ -57,23 +53,23 @@ export async function createProduct(
   });
 }
 
-// 3. Получение одного товара вместе с операциями
+// Получить товар с операциями
 export async function getProduct(
   id: number
 ): Promise<Goods & { operations: Jornals[] }> {
-  return request(`${API_URL}/products/${id}`);
+  return request<Goods & { operations: Jornals[] }>(
+    `${API_URL}/products/${id}`
+  );
 }
 
-// 4. Удаление товара
-export async function deleteProduct(
-  id: number
-): Promise<void> {
+// Удалить товар
+export async function deleteProduct(id: number): Promise<void> {
   return request<void>(`${API_URL}/products/${id}`, {
     method: "DELETE",
   });
 }
 
-// 5. Создание операции: приход, списание или перемещение
+// Создать операцию
 export async function createOperation(
   productId: number,
   data: {
@@ -94,17 +90,17 @@ export async function createOperation(
   );
 }
 
-// 6. Получение журнала операций
+// Получить журнал операций
 export async function getOperations(): Promise<Jornals[]> {
   return request<Jornals[]>(`${API_URL}/operations`);
 }
 
-// 7. Получение списка статусов
+// Получить доступные статусы
 export async function getStatuses(): Promise<StatusesResponse> {
   return request<StatusesResponse>(`${API_URL}/statuses`);
 }
 
-// 8. Удобная функция для прихода
+// Приход
 export async function createEntrance(
   productId: number,
   quantity: number
@@ -115,7 +111,7 @@ export async function createEntrance(
   });
 }
 
-// 9. Удобная функция для списания
+// Списание
 export async function createWriteDown(
   productId: number,
   quantity: number
@@ -126,7 +122,7 @@ export async function createWriteDown(
   });
 }
 
-// 10. Удобная функция для перемещения
+// Перемещение
 export async function createMoving(
   productId: number,
   quantity: number,

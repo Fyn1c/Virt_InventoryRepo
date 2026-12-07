@@ -1,4 +1,3 @@
-
 import { useState, type FormEvent } from "react";
 import type { Goods } from "../table_goots_register/TableGootsRegister";
 
@@ -77,28 +76,8 @@ export function Moving({
   };
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 1000,
-        backgroundColor: "rgba(0, 0, 0, 0.5)",
-      }}
-    >
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          background: "#fff",
-          padding: 24,
-          borderRadius: 8,
-          width: "100%",
-          maxWidth: 400,
-          boxSizing: "border-box",
-        }}
-      >
+    <div className="modal-overlay">
+      <form className="modal" onSubmit={handleSubmit}>
         <h3>Перемещение товара</h3>
 
         <label>
@@ -150,15 +129,15 @@ export function Moving({
         </label>
 
         {error && (
-          <span style={{ color: "red" }}>{error}</span>
+          <span className="form-error">{error}</span>
         )}
 
-        <div>
+        <div className="modal-actions">
           <button type="submit" disabled={submitting}>
             {submitting ? "Отправка..." : "Переместить"}
           </button>
 
-          <button type="button" onClick={onClose}>
+          <button type="button" className="btn-outline" onClick={onClose}>
             Отмена
           </button>
         </div>

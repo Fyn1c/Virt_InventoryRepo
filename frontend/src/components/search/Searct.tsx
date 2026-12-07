@@ -1,4 +1,3 @@
-
 import { useState, type FormEvent, type ChangeEvent } from "react";
 
 interface SearchProps {
@@ -21,26 +20,14 @@ export function Search({ onSearch, initialValue = "" }: SearchProps) {
   };
 
   return (
-    <header
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 16,
-        padding: "12px 20px",
-        borderBottom: "1px solid #eee",
-      }}
-    >
-      <h3 style={{ margin: 0 }}>Склад</h3>
-
-      <form onSubmit={handleSubmit}>
-        <input
-          type="text"
-          value={query}
-          onChange={handleChange}
-          placeholder="Поиск по наименованию..."
-        />
-      </form>
-    </header>
+    <form onSubmit={handleSubmit} className="search-form">
+      <input
+        type="search"
+        value={query}
+        onChange={handleChange}
+        placeholder="Поиск по наименованию..."
+        aria-label="Поиск по наименованию"
+      />
+    </form>
   );
 }
