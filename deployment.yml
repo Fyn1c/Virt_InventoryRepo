@@ -14,8 +14,8 @@ spec:
     spec:
       containers:
       - name: database
-        image: database-container:latest
-        imagePullPolicy: Never
+        image: fyn1c/database-container:latest
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 5432
         env:
@@ -62,8 +62,8 @@ spec:
     spec:
       containers:
       - name: backend
-        image: backend-container:latest
-        imagePullPolicy: Never
+        image: fyn1c/backend-container:latest
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8080 
         envFrom:
@@ -99,8 +99,8 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: frontend-container:latest
-        imagePullPolicy: Never
+        image: fyn1c/frontend-container:latest
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 80
 ---

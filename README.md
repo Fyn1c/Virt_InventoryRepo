@@ -8,10 +8,10 @@
 
 ### ЛОКАЛЬНАЯ СБОРКА ПРОЕКТА
 
-скачиваем docker и curl для дальнейших действий
+скачиваем docker для дальнейших действий
 docker к тому же запускаем 
 ```
-sudo apt update && sudo apt install -y docker.io curl
+sudo apt update && sudo apt install -y docker.io
 sudo service docker start
 ```
 
@@ -21,29 +21,31 @@ sudo usermod -aG docker $USER
 newgrp docker
 ```
 
-Установка kubectl
+далее выполните(если вы обычный пользователь)
 ```
-curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
-rm kubectl
+docker run -d --privileged -p 30000:30000 --name virt-inventory virt-inventory-k8s hub
 ```
 
-Установка minikube(для локального запуска базового кластера)
+для запуска через локальные контейнеры
 ```
-curl -Lo minikube https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64 \
-  && chmod +x minikube
-sudo mkdir -p /usr/local/bin/
-sudo install minikube /usr/local/bin/
+dockerun -d --privileged -p 30000:30000 --name virt-inventory virt-inventory-k8s:latest
 ```
 
-далее выполните 
+обновить один из микросервисов локально(на примере backend):
 ```
-./start.sh
+docker exec -it virt-inventory ./reload.sh backend
 ```
+
+обновить один из микросервисов с помощью удаленного образа(на примере backend):
+```
+docker exec -it virt-inventory ./reload.sh backend hub
+```
+
+
 
 Приложение запустится на http://localhost:30000/
 
 В случае, если нужно всё остановить
 ```
-./stop.sh
+docker stop virt-inventory
 ```
