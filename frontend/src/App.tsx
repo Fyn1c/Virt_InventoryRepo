@@ -5,6 +5,7 @@ import { WriteDowns } from "./components/write_downs/WriteDowns";
 import { Entrance } from "./components/entrance/Entrance";
 import { Moving } from "./components/Moving/Moving";
 import { Search } from "./components/search/Searct";
+import { ProductCard } from "./components/product_card/ProductCard";
 import {
   getProducts,
   getOperations,
@@ -90,6 +91,9 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [selectedProductId, setSelectedProductId] =
+  useState<number | null>(null);
+  
   const refreshData = async (searchValue = search) => {
     const [products, operations] = await Promise.all([
       getProducts(searchValue),
@@ -250,7 +254,10 @@ export function App() {
               </button>
             </div>
           ) : page === "register" ? (
-            <TableGootsRegister data={goods} />
+            <TableGootsRegister 
+              data={goods}
+              onProductClick={setSelectedProductId}
+            />
           ) : (
             <Jornal data={jornal} goods={goods} />
           )}
@@ -297,8 +304,12 @@ export function App() {
           await handleRefresh();
         }}
       />
+      <ProductCard
+        productId={selectedProductId}
+        onClose={() => setSelectedProductId(null)}
+      />
     </div>
   );
+  
 }
-
 export default App;

@@ -302,3 +302,61 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+.product-name-button {
+  border: none;
+  background: none;
+  color: #7c4dff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.product-name-button:hover {
+  text-decoration: underline;
+}
+
+.product-card {
+  width: min(950px, 95vw);
+  max-width: 950px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.product-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.product-info {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20px 25px;
+  margin: 15px 0;
+  border-radius: 10px;
+  background: rgba(124, 77, 255, 0.2);
+  color: #f2f2fa;
+}
+.product-info h3,
+.product-info p,
+.product-info strong {
+  color: #f2f2fa;
+}
+
+.product-operations {
+  overflow-x: auto;
+  margin-top: 15px;
+}
+
+.product-operations table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.product-operations th,
+.product-operations td {
+  padding: 10px;
+  text-align: left;
+  border-bottom: 1px solid rgba(124, 77, 255, 0.2);
+}
