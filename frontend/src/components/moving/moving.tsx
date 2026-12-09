@@ -21,7 +21,6 @@ export function Moving({
   onSubmit,
 }: MovingProps) {
   const [productId, setProductId] = useState("");
-  const [quantity, setQuantity] = useState("1");
   const [status, setStatus] = useState<Status | "">("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -35,20 +34,15 @@ export function Moving({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    const qty = Number(quantity);
-
     if (!productId || !selectedProduct) {
       setError("Выберите товар");
       return;
     }
 
-    if (!quantity.trim() || !Number.isInteger(qty) || qty <= 0) {
-      setError("Введите корректное количество");
-      return;
-    }
+    const qty = selectedProduct.remains;
 
-    if (qty > selectedProduct.remains) {
-      setError("Недостаточно товара на складе");
+    if (!Number.isInteger(qty) || qty <= 0) {
+      setError("Нет остатка для перемещения");
       return;
     }
 
@@ -64,7 +58,6 @@ export function Moving({
       await onSubmit?.(selectedProduct.id, qty, status);
 
       setProductId("");
-      setQuantity("1");
       setStatus("");
       onClose();
     } catch (e) {
@@ -96,20 +89,6 @@ export function Moving({
               </option>
             ))}
           </select>
-        </label>
-
-        <label>
-          Количество:
-          <input
-            type="number"
-            min="1"
-            step="1"
-            value={quantity}
-            onChange={(e) => {
-              setQuantity(e.target.value);
-              setError("");
-            }}
-          />
         </label>
 
         <label>
