@@ -6,13 +6,26 @@ export type Jornals = {
   productId: number;
   type: string;
   quantity: number;
-  targetStatus?: string;
+  targetStatus?: number;
   createdAt: string;
 };
 
 type Props = {
   data: Jornals[];
   goods: Goods[];
+};
+
+const getStatusName = (status?: number) => {
+  switch (status) {
+    case 1:
+      return "На складе";
+    case 2:
+      return "Выдано";
+    case 3:
+      return "В резерве";
+    default:
+      return "—";
+  }
 };
 
 export const Jornal: React.FC<Props> = ({ data, goods }) => {
@@ -68,7 +81,7 @@ export const Jornal: React.FC<Props> = ({ data, goods }) => {
                   </span>
                 </td>
                 <td className="num">{item.quantity}</td>
-                <td>{item.targetStatus || "—"}</td>
+                <td>{getStatusName(item.targetStatus)}</td>
               </tr>
             );
           })
