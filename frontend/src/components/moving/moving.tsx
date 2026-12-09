@@ -1,7 +1,14 @@
+
 import { useState, type FormEvent } from "react";
 import type { Goods } from "../table_goots_register/TableGootsRegister";
 
-export type Status = "На складе" | "выдано" | "в резерве";
+export type Status = 1 | 2 | 3;
+
+export const STATUS_LABELS: Record<Status, string> = {
+  1: "На складе",
+  2: "Выдано",
+  3: "В резерве",
+};
 
 interface MovingProps {
   isOpen: boolean;
@@ -46,7 +53,7 @@ export function Moving({
       return;
     }
 
-    if (!status) {
+    if (status === "") {
       setError("Выберите статус");
       return;
     }
@@ -55,6 +62,7 @@ export function Moving({
       setSubmitting(true);
       setError("");
 
+      // Передаём числовой статус: 1, 2 или 3
       await onSubmit?.(selectedProduct.id, qty, status);
 
       setProductId("");
@@ -94,16 +102,23 @@ export function Moving({
         <label>
           Новый статус:
           <select
-            value={status}
+            value={status === "" ? "" : String(status)}
             onChange={(e) => {
-              setStatus(e.target.value as Status | "");
+              const value = e.target.value;
+
+              if (value === "1" || value === "2" || value === "3") {
+                setStatus(Number(value) as Status);
+              } else {
+                setStatus("");
+              }
+
               setError("");
             }}
           >
             <option value="">Выберите статус</option>
-            <option value="На складе">На складе</option>
-            <option value="выдано">Выдано</option>
-            <option value="в резерве">В резерве</option>
+            <option value="1">1 — На складе</option>
+            <option value="2">2 — Выдано</option>
+            <option value="3">3 — В резерве</option>
           </select>
         </label>
 
@@ -116,7 +131,11 @@ export function Moving({
             {submitting ? "Отправка..." : "Переместить"}
           </button>
 
-          <button type="button" className="btn-outline" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={onClose}
+          >
             Отмена
           </button>
         </div>

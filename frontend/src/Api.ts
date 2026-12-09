@@ -75,7 +75,7 @@ export async function createOperation(
   data: {
     type: string;
     quantity: number;
-    targetStatus?: string;
+    targetStatus?: number;
   }
 ): Promise<Jornals> {
   return request<Jornals>(
@@ -126,7 +126,7 @@ export async function createWriteDown(
 export async function createMoving(
   productId: number,
   quantity: number,
-  targetStatus: string
+  targetStatus: number
 ): Promise<Jornals> {
   return createOperation(productId, {
     type: "moving",
