@@ -25,7 +25,6 @@ export const TableGootsRegister: React.FC<Props> = ({
           <th>Товар</th>
           <th>Статус</th>
           <th>Остаток</th>
-          <th>Действие</th>
         </tr>
       </thead>
 
@@ -61,7 +60,6 @@ export const TableGootsRegister: React.FC<Props> = ({
                 {item.remains ?? 0}
               </td>
 
-              <td>{item.actions || "—"}</td>
             </tr>
           ))
         )}

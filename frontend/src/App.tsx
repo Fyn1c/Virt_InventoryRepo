@@ -3,7 +3,7 @@ import { TableGootsRegister, type Goods } from "./components/table_goots_registe
 import { Jornal, type Jornals } from "./components/jornal/Jornal";
 import { WriteDowns } from "./components/write_downs/WriteDowns";
 import { Entrance } from "./components/entrance/Entrance";
-import { Moving } from "./components/Moving/Moving";
+import { Moving } from "./components/moving/moving";
 import { Search } from "./components/search/Searct";
 import { ProductCard } from "./components/product_card/ProductCard";
 import {
