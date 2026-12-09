@@ -21,14 +21,19 @@ sudo usermod -aG docker $USER
 newgrp docker
 ```
 
+при первом запуске программы(далее пропускаем)
+```
+docker build -t virt-inventory-k8s .
+```
+
 далее выполните(если вы обычный пользователь)
 ```
-docker run -d --privileged -p 30000:30000 --name virt-inventory virt-inventory-k8s hub
+docker run -d --privileged -p 30000:30000 --name virt-inventory virt-inventory-k8s:latest hub
 ```
 
 для запуска через локальные контейнеры
 ```
-dockerun -d --privileged -p 30000:30000 --name virt-inventory virt-inventory-k8s:latest
+docker run -d --privileged -p 30000:30000 --name virt-inventory virt-inventory-k8s:latest
 ```
 
 обновить один из микросервисов локально(на примере backend):

@@ -33,5 +33,9 @@ kubectl apply -f deployment.yml
 echo "5. Ждем готовности подов"
 kubectl wait --for=condition=ready pod --all --timeout=10s || true
 
-echo "6. Пробраска порта наружу"
-kubectl port-forward --address 0.0.0.0 service/frontend-service 30000:80
+echo "7. Пробрасывается порт наружу с автопереподключением (http://localhost:30000)"
+while true; do
+    kubectl port-forward --address 0.0.0.0 service/frontend-service 30000:80 || true
+    echo "Туннель прерван (перезапуск пода), переподключение через 2 секунды"
+    sleep 2
+done

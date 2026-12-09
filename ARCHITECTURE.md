@@ -15,7 +15,7 @@
 ## Backend: API и проверка
 Используются test_products/test_operations: это текущие таблицы с seed-данными. SQL в backend/sql встраивается CMake в бинарник; существующие database/*.sql и Dockerfile не меняются. Запросы параметризованы. Остаток вычисляется SQL; операции блокируют строку товара FOR UPDATE в транзакции READ COMMITTED. Карточка читается в REPEATABLE READ. Перемещение не меняет остаток. Количество перемещения необязательно (по ТЗ), при отсутствии сохраняется 1 для совместимости прежнего API.
 
-API сохраняет stock/createdAt/productName/resultStatus и добавляет remains/date/name/status/actions/statusId. Статусы строковые для текущего React; statusId: 1 — на складе, 2 — выдано, 3 — в резерве.??????????!!!!! Принимаются оба набора типов: income/write_down/moving и приход/расход/перемещение. targetStatus принимает строку или числовой ID. Журнал показывает переход статусов. actions — пустая строка, кнопки реализуются фронтендом. 
+API сохраняет stock/createdAt/productName/resultStatus и добавляет remains/date/name/status/actions/statusId. Статусы строковые для текущего React; statusId: 1 — на складе, 2 — выдано, 3 — в резерве. Принимаются оба набора типов: income/write_down/moving и приход/расход/перемещение. targetStatus принимает строку или числовой ID. Журнал показывает переход статусов. actions — пустая строка, кнопки реализуются фронтендом. 
 
 Из корня репозитория: `docker build -t backend-container:latest ./backend`. После запуска и port-forward: `python3 backend/tests/api_test.py http://localhost:8080`. Тест создаёт и удаляет собственные товары, использовать тестовую БД. Для C++ тестов: `cmake -S backend -B backend/build && cmake --build backend/build && ctest --test-dir backend/build --output-on-failure`.
 
@@ -38,10 +38,10 @@ API сохраняет stock/createdAt/productName/resultStatus и добавл�
 | DELETE | /api/products/{id} | — | 204 |
 | POST | /api/products/{id}/operations | {"type":"...","quantity":N,"targetStatus":"..."} | 201 Operation |
 | GET | /api/operations | — | Operation[] (createdAt DESC) |
-| GET | /api/statuses | — | {"statuses": [...]} |
+| GET | /api/statuses | — | {"statuses": [1, 2, 3]} |
 
 ### Сборка, запуск и хостинг проекта
-При помощи kubernetes, запускается локальный кластер на основе minikube, в который кладутся 3 pod'а, каждый из которых внутри себя имеет 1 docker container с микросервисом проекта. Поды общаются между собой благодаря service в kubernetes. Для контейнера с фронтендом прокидывается порт на localhost:30000.
+В docker контейнере устанавливаются нужные зависимости и при помощи kubernetes, запускается локальный кластер на основе minikube, в который кладутся 3 pod'а, каждый из которых внутри себя имеет 1 docker container с микросервисом проекта. Поды общаются между собой благодаря service в kubernetes. Для контейнера с фронтендом прокидывается порт на localhost:30000.
 Перед применением основного манифеста деплоя в кластере создается секрет db-secret, содержащий следующие ключи из локального secret.env файла:
 • DB_HOST — имя сервиса БД внутри кластера
 • DB_PORT — порт PostgreSQL
