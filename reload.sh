@@ -14,7 +14,7 @@ IMAGE="${DOCKER_USER}/${SERVICE}-container:latest"
 
 if [ "$MODE" = "hub" ]; then
   echo "1. Скачивается свежий образ $IMAGE с Docker Hub"
-  minikube ssh "docker pull $IMAGE"
+  minikube image pull "$IMAGE"
 else
   echo "1. Пересобирается образ $IMAGE локально"
   docker build -t $IMAGE ./${SERVICE}

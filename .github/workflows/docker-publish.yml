@@ -1,13 +1,89 @@
 
-name: Build and Push Docker Images
+name: CI and Docker Hub Publish
 
 on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: virt_inventory_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d virt_inventory_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libboost-dev nlohmann-json3-dev libpq-dev libssl-dev postgresql-client curl
+
+      - name: C++ tests
+        run: |
+          cmake -S backend -B backend/build
+          cmake --build backend/build --parallel 2
+          ctest --test-dir backend/build --output-on-failure
+
+      - name: API tests
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_NAME: virt_inventory_test
+          DB_USER: postgres
+          DB_PASSWORD: test_password
+          PGPASSWORD: test_password
+          PORT: 8080
+        run: |
+          psql -h localhost -U postgres -d virt_inventory_test -v ON_ERROR_STOP=1 -f database/init.sql
+
+          ./backend/build/backend-service > /tmp/backend.log 2>&1 &
+
+          for i in {1..30}; do
+            if curl -fsS http://localhost:8080/api/statuses >/dev/null; then
+              echo "Backend is ready"
+              break
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://localhost:8080/api/statuses >/dev/null || {
+            cat /tmp/backend.log
+            exit 1
+          }
+
+          python3 backend/tests/api_test.py http://localhost:8080
+
+      - name: Show backend logs on failure
+        if: failure()
+        run: cat /tmp/backend.log || true
+
   build-and-push:
+    name: Build and push ${{ matrix.service.name }}
+    needs: test
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     strategy:
@@ -15,16 +91,13 @@ jobs:
         service:
           - name: database-container
             context: ./database
-
           - name: backend-container
             context: ./backend
-
           - name: frontend-container
             context: ./frontend
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
       - name: Login to Docker Hub
         uses: docker/login-action@v4
@@ -32,8 +105,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build and push image
         uses: docker/build-push-action@v7

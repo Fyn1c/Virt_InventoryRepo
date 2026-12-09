@@ -17,7 +17,6 @@
 
 API сохраняет stock/createdAt/productName/resultStatus и добавляет remains/date/name/status/actions/statusId. Статусы строковые для текущего React; statusId: 1 — на складе, 2 — выдано, 3 — в резерве. Принимаются оба набора типов: income/write_down/moving и приход/расход/перемещение. targetStatus принимает строку или числовой ID. Журнал показывает переход статусов. actions — пустая строка, кнопки реализуются фронтендом. 
 
-Из корня репозитория: `docker build -t backend-container:latest ./backend`. После запуска и port-forward: `python3 backend/tests/api_test.py http://localhost:8080`. Тест создаёт и удаляет собственные товары, использовать тестовую БД. Для C++ тестов: `cmake -S backend -B backend/build && cmake --build backend/build && ctest --test-dir backend/build --output-on-failure`.
 
 Статика отдаётся backend при наличии FRONTEND_DIST или ../frontend/dist, но в текущей реализации проекта Dockerfile не копирует её, а nginx обслуживает фронтенд отдельно
 
