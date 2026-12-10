@@ -195,7 +195,7 @@ export function App() {
 
   const [page, setPage] = useState<Page>(initialParams.page);
   const [search, setSearch] = useState(initialParams.search);
-
+  const [allGoods, setAllGoods] = useState<Goods[]>([]);
   const [activeModal, setActiveModal] = useState<ActiveModal>("none");
 
   const [goods, setGoods] = useState<Goods[]>([]);
@@ -208,12 +208,14 @@ export function App() {
   useState<number | null>(null);
   
   const refreshData = async (searchValue = search) => {
-    const [products, operations] = await Promise.all([
+    const [products, operations, allProducts] = await Promise.all([
       getProducts(searchValue),
       getOperations(),
+      getProducts(),
     ]);
 
     setGoods(products);
+    setAllGoods(allProducts);
     setJornal(operations);
   };
 
@@ -225,14 +227,16 @@ export function App() {
         setLoading(true);
         setError("");
 
-        const [updatedGoods, updatedJornal] = await Promise.all([
+        const [updatedGoods, updatedJornal, allProducts] = await Promise.all([
           getProducts(search),
           getOperations(),
+          getProducts(),
         ]);
 
         if (!cancelled) {
           setGoods(updatedGoods);
           setJornal(updatedJornal);
+          setAllGoods(allProducts);
         }
       } catch (e) {
         console.error("Ошибка загрузки:", e);
@@ -372,7 +376,7 @@ export function App() {
               onProductClick={setSelectedProductId}
             />
           ) : (
-            <Jornal data={jornal} goods={goods} />
+            <Jornal data={jornal} goods={allGoods} />
           )}
         </section>
       </div>
