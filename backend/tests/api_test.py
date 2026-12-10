@@ -28,20 +28,36 @@ try:
     p=product('Стол письменный '+token); other=product('Стул '+token)
     assert call('GET',p)['stock']==0
     op(p,'расход',1,400)
-    income=op(p,'income',7)
-    assert income['name'] and income['date'] and income['type']=='income'
-    assert call('GET',p)['remains']==7
-    before=call('GET',p)
-    assert op(p,'расход',8,400)['code']=='insufficient_stock'
-    assert call('GET',p)==before
-    for q in (0,-1,1.5,100001,2**64-1): op(p,'приход',q,400)
-    op(p,'write_down',5); assert call('GET',p)['stock']==2
-    op(p,'расход',2); assert call('GET',p)['stock']==0
-    move=op(p,'moving',1,targetStatus=3)
-    assert move['status']=='на складе → в резерве' and move['statusId']==3
-    assert move['fromStatus']=='на складе' and move['toStatus']=='в резерве'
-    assert call('GET',p)['status']=='в резерве' and call('GET',p)['stock']==0
-    assert move['id'] in [o['id'] for o in call('GET',p)['operations']]
+    income = op(p, 'income', 7)
+    assert income['name'] and income['date']
+    assert income['type'] == 'income'
+    assert call('GET', p)['remains'] == 7
+
+    before = call('GET', p)
+    assert op(p, 'расход', 8, 400)['code'] == 'insufficient_stock'
+    assert call('GET', p) == before
+
+    for q in (0, -1, 1.5, 100001, 2**64-1):
+        op(p, 'приход', q, 400)
+
+    op(p, 'write_down', 5)
+    assert call('GET', p)['stock'] == 2
+
+    op(p, 'расход', 2)
+    assert call('GET', p)['stock'] == 0
+
+    move = op(p, 'moving', 1, targetStatus=3)
+
+    assert move['type'] == 'moving'
+    assert move['status'] == 3 and move['statusId'] == 3
+    assert move['fromStatus'] == 1 and move['toStatus'] == 3
+
+    product_after_move = call('GET', p)
+    assert product_after_move['status'] == 3
+    assert product_after_move['statusId'] == 3
+    assert product_after_move['stock'] == 0
+
+    assert move['id'] in [o['id'] for o in product_after_move['operations']]
     journal=call('GET','/operations'); assert journal==sorted(journal,key=lambda o:(o['createdAt'],o['id']),reverse=True)
     found=call('GET','/products?search='+urllib.parse.quote('стол'))
     assert ids[0] in [x['id'] for x in found] and ids[1] not in [x['id'] for x in found]
