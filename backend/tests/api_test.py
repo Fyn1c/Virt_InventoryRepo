@@ -29,7 +29,7 @@ try:
     assert call('GET',p)['stock']==0
     op(p,'расход',1,400)
     income=op(p,'income',7)
-    assert income['name'] and income['date'] and income['type']=='приход'
+    assert income['name'] and income['date'] and income['type']=='income'
     assert call('GET',p)['remains']==7
     before=call('GET',p)
     assert op(p,'расход',8,400)['code']=='insufficient_stock'
