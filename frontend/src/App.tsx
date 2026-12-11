@@ -295,6 +295,15 @@ export function App() {
     }
   }
 
+  const matchedProductIds = new Set(
+    goods.map((product) => product.id)
+  );
+
+  const filteredJornal = search.trim()
+    ? jornal.filter((operation) =>
+        matchedProductIds.has(operation.productId)
+      )
+    : jornal;
   return (
     <div className="app">
       <div className="container">
@@ -376,7 +385,7 @@ export function App() {
               onProductClick={setSelectedProductId}
             />
           ) : (
-            <Jornal data={jornal} goods={allGoods} />
+            <Jornal data={filteredJornal} goods={allGoods} />
           )}
         </section>
       </div>
