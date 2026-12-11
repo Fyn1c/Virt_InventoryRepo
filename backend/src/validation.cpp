@@ -258,9 +258,25 @@ void checkOperation(Result& r, const json& j) {
 	require(r, move || t == "income" || t == "write_down", "type");
 	const auto& q = field(j,"quantity");
 	require(r, integer(q,kQuantityMin,kQuantityMax) || (move && q.is_null()), "quantity");
-	for (const char* k : {"status","statusId","resultStatus","previousStatus","fromStatus","toStatus","targetStatus"}) {
-		const auto& v = field(j,k);
-		require(r, move ? integer(v,1,3) : v.is_null(), k);
+	if (move) {
+		for (const char* k : {"status","statusId","resultStatus","previousStatus","fromStatus","toStatus","targetStatus"}) {
+			require(r, integer(field(j,k),1,3), k);
+		}
+	} else if (income) {
+		require(r, field(j,"previousStatus").is_null(), "previousStatus");
+		require(r, field(j,"fromStatus").is_null(), "fromStatus");
+		for (const char* k : {"status","statusId","resultStatus","toStatus","targetStatus"}) {
+			const auto& v = field(j,k);
+			require(r, v.is_null() || integer(v,1,3), k);
+		}
+	} else if (expense) {
+		for (const char* k : {"status","statusId","resultStatus","toStatus","targetStatus"}) {
+			require(r, field(j,k).is_null(), k);
+		}
+		for (const char* k : {"previousStatus","fromStatus"}) {
+			const auto& v = field(j,k);
+			require(r, v.is_null() || integer(v,1,3), k);
+		}
 	}
 	for (const char* k : {"statusId","resultStatus","toStatus","targetStatus"}) alias(r,j,"status",k);
 	alias(r,j,"previousStatus","fromStatus");

@@ -23,7 +23,8 @@ std::int64_t computeStockOn(PGconn* conn, int id) {
 	}
 	return std::stoll(PQgetvalue(r.get(), 0, 0));
 }
-}  // namespace
+}
+
 HttpResponse handle_create_operation(DbPool& db, int product_id,
 									 const std::string& raw_body) {
 	auto body = json::parse(raw_body, nullptr, false);
@@ -72,7 +73,9 @@ HttpResponse handle_create_operation(DbPool& db, int product_id,
 				 move      ? "move"
 				 : expense ? "out"
 						   : "in",
-				 std::to_string(req.quantity), move ? old : "", target});
+				 std::to_string(req.quantity),
+				 (move || expense) ? old : "",
+				 move ? old : "", target});
 			if (!ins.is_ok() || PQntuples(ins.get()) != 1) {
 				throw std::runtime_error("insert failed");
 			}
