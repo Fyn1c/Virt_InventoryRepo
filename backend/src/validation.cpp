@@ -255,6 +255,8 @@ void checkOperation(Result& r, const json& j) {
 	alias(r,j,"createdAt","date");
 	const auto& t = field(j,"type");
 	const bool move = t == "moving";
+	const bool income = t == "income";
+	const bool expense = t == "write_down";
 	require(r, move || t == "income" || t == "write_down", "type");
 	const auto& q = field(j,"quantity");
 	require(r, integer(q,kQuantityMin,kQuantityMax) || (move && q.is_null()), "quantity");
