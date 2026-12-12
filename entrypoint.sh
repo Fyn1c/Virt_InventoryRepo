@@ -5,6 +5,7 @@ DOCKER_USER="fyn1c"
 MODE=${1:-local} 
 
 echo "1. Запуск внутреннего Docker-демона"
+rm -f /var/run/docker.pid /var/run/docker/containerd/containerd.pid /run/docker/containerd/containerd.pid
 dockerd-entrypoint.sh &
 until docker info >/dev/null 2>&1; do
     sleep 1
