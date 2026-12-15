@@ -1,119 +1,102 @@
-#include "../include/data_base_pool.h"
+#include "data_base_pool.h"
 
-#include <functional>
+#include <iostream>
+#include <stdexcept>
 
-DbPool::DbPool(const std::string& conn_str, size_t pool_size) {
-    if (!pool_size) {
-        throw std::invalid_argument("Empty DB pool");
+namespace {
+// Return the connection on every exit path, including exceptions.
+struct ConnectionGuard {
+  DbPool* pool;
+  PGconn* conn;
+  ~ConnectionGuard() { pool->Release(conn); }
+};
+
+void IgnoreNotice(void*, const char*) {}
+}  // namespace
+
+DbPool::DbPool(const std::string& conn_str, std::size_t pool_size) {
+  if (pool_size == 0) throw std::invalid_argument("Empty DB pool");
+  pool_.reserve(pool_size);
+  try {
+    for (std::size_t i = 0; i < pool_size; ++i) {
+      PGconn* conn = PQconnectdb(conn_str.c_str());
+      if (!conn || PQstatus(conn) != CONNECTION_OK) {
+        if (conn) PQfinish(conn);
+        throw std::runtime_error("DB connection failed");
+      }
+      PQsetNoticeProcessor(conn, IgnoreNotice, nullptr);
+      pool_.push_back(conn);
     }
-    pool_.reserve(pool_size);
-    try {
-        for (size_t i = 0; i < pool_size; ++i) {
-            PGconn* conn = PQconnectdb(conn_str.c_str());
-            if (!conn || PQstatus(conn) != CONNECTION_OK) {
-                if (conn) {
-                    PQfinish(conn);
-                }
-                throw std::runtime_error("DB connection failed");
-            }
-            pool_.push_back(conn);
-        }
-    } catch (...) {
-        for (auto* conn : pool_) {
-            PQfinish(conn);
-        }
-        throw;
-    }
-    std::cout << "DbPool created with " << pool_size << " connections\n";
+  } catch (...) {
+    for (auto* conn : pool_) PQfinish(conn);
+    throw;
+  }
+  std::cout << "DbPool created with " << pool_size << " connections\n";
 }
 
 DbPool::~DbPool() {
-    for (PGconn* conn : pool_) {
-        PQfinish(conn);
-    }
+  for (auto* conn : pool_) PQfinish(conn);
 }
 
-PGconn* DbPool::acquire() {
-    std::unique_lock<std::mutex> lock(mutex_);
-    available_.wait(lock, [&] { return !pool_.empty(); });
-    PGconn* conn = pool_.back();
-    pool_.pop_back();
-    lock.unlock();
-    if (PQstatus(conn) != CONNECTION_OK ||
-        PQtransactionStatus(conn) != PQTRANS_IDLE) {
-        PQreset(conn);
-    }
-    if (PQstatus(conn) != CONNECTION_OK) {
-        release(conn);
-        throw std::runtime_error("DB connection unavailable");
-    }
-    return conn;
+PGconn* DbPool::Acquire() {
+  std::unique_lock<std::mutex> lock(mutex_);
+  available_.wait(lock, [&] { return !pool_.empty(); });
+  PGconn* conn = pool_.back();
+  pool_.pop_back();
+  lock.unlock();
+  if (PQstatus(conn) != CONNECTION_OK || PQtransactionStatus(conn) != PQTRANS_IDLE) {
+    PQreset(conn);
+  }
+  if (PQstatus(conn) != CONNECTION_OK || PQtransactionStatus(conn) != PQTRANS_IDLE) {
+    Release(conn);
+    throw std::runtime_error("DB connection unavailable");
+  }
+  return conn;
 }
 
-void DbPool::release(PGconn* conn) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    pool_.push_back(conn);
-    available_.notify_one();
+void DbPool::Release(PGconn* conn) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  pool_.push_back(conn);
+  available_.notify_one();
 }
 
-PgResult DbPool::execParams(const std::string& sql,
+PgResult DbPool::ExecParams(const std::string& sql,
                             const std::vector<std::string>& params) {
-    PGconn* conn = acquire();
-    struct Guard {
-        DbPool* pool;
-        PGconn* conn;
-        ~Guard() { pool->release(conn); }
-    } guard{this, conn};
-    return execParamsTx(conn, sql, params);
+  PGconn* conn = Acquire();
+  ConnectionGuard guard{this, conn};
+  return ExecParamsTx(conn, sql, params);
 }
 
-PgResult DbPool::execParamsTx(PGconn* conn, const std::string& sql,
+PgResult DbPool::ExecParamsTx(PGconn* conn, const std::string& sql,
                               const std::vector<std::string>& params) {
-    std::vector<const char*> param_values;
-    param_values.reserve(params.size());
-    for (const auto& p : params) {
-        param_values.push_back(p.c_str());
+  std::vector<const char*> values;
+  values.reserve(params.size());
+  for (const auto& param : params) {
+    if (param.find('\0') != std::string::npos) {
+      throw std::invalid_argument("NUL in SQL parameter");
     }
-
-    PGresult* res = PQexecParams(conn, sql.c_str(), params.size(), nullptr,
-                                 param_values.data(), nullptr, nullptr, 0);
-    return PgResult(res);
+    values.push_back(param.c_str());
+  }
+  return PgResult(PQexecParams(conn, sql.c_str(), static_cast<int>(values.size()),
+                               nullptr, values.data(), nullptr, nullptr, 0));
 }
 
-bool DbPool::execTransaction(const std::function<void(PGconn*)>& fn) {
-    PGconn* conn = acquire();
-
-    struct Releaser {
-        DbPool* pool;
-        PGconn* conn;
-
-        ~Releaser() { pool->release(conn); }
-    } releaser{this, conn};
-
-    auto exec = [&](const std::string& sql) {
-        auto r = execParamsTx(conn, sql, {});
-
-        if (!r.is_command_ok()) {
-            throw std::runtime_error(std::string("tx exec failed: ") +
-                                     PQerrorMessage(conn));
-        }
-    };
-
-    try {
-        exec("BEGIN ISOLATION LEVEL READ COMMITTED");
-
-        fn(conn);
-
-        exec("COMMIT");
-
-        return true;
-    } catch (...) {
-        auto r = execParamsTx(conn, "ROLLBACK", {});
-
-        if (!r.is_command_ok()) {
-            std::cerr << "ROLLBACK failed: " << PQerrorMessage(conn) << "\n";
-        }
-
-        throw;
-    }
+bool DbPool::ExecTransaction(const std::function<void(PGconn*)>& fn) {
+  PGconn* conn = Acquire();
+  ConnectionGuard guard{this, conn};
+  auto execute = [&](const std::string& sql) {
+    auto result = ExecParamsTx(conn, sql, {});
+    if (!result.is_command_ok()) throw std::runtime_error("Transaction command failed");
+  };
+  try {
+    execute("BEGIN ISOLATION LEVEL READ COMMITTED");
+    fn(conn);
+    execute("COMMIT");
+    return true;
+  } catch (...) {
+    // Roll back before returning the connection to the pool.
+    PgResult rollback(PQexec(conn, "ROLLBACK"));
+    if (!rollback.is_command_ok()) std::cerr << "ROLLBACK failed\n";
+    throw;
+  }
 }

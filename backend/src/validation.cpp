@@ -1,346 +1,449 @@
-#include "../include/validation.h"
+#include "validation.h"
 
-#include <algorithm>
+#include <charconv>
+#include <set>
+#include <stdexcept>
+
+#include "json_schemas.h"
 
 namespace validation {
-
 namespace {
+using nlohmann::json;
 
-std::string trim(const std::string& s) {
-	const char* ws = " \t\n\r";
-	const auto b = s.find_first_not_of(ws);
-	if (b == std::string::npos) {
-		return "";
-	}
-	const auto e = s.find_last_not_of(ws);
-	return s.substr(b, e - b + 1);
+// Count Unicode code points and reject invalid UTF-8 and control characters.
+// This also protects libpq, which accepts NUL-terminated text parameters.
+bool InspectText(const std::string& text, std::size_t& length, bool& nonblank) {
+  length = 0;
+  nonblank = false;
+  for (std::size_t i = 0; i < text.size();) {
+    unsigned int cp = static_cast<unsigned char>(text[i++]);
+    unsigned int minimum = 0;
+    int extra = 0;
+    if (cp >= 0xC2 && cp <= 0xDF) {
+      cp &= 0x1F;
+      extra = 1;
+      minimum = 0x80;
+    } else if (cp >= 0xE0 && cp <= 0xEF) {
+      cp &= 0x0F;
+      extra = 2;
+      minimum = 0x800;
+    } else if (cp >= 0xF0 && cp <= 0xF4) {
+      cp &= 0x07;
+      extra = 3;
+      minimum = 0x10000;
+    } else if (cp >= 0x80) {
+      return false;
+    }
+    for (int j = 0; j < extra; ++j) {
+      if (i == text.size()) return false;
+      unsigned int byte = static_cast<unsigned char>(text[i++]);
+      if ((byte & 0xC0) != 0x80) return false;
+      cp = (cp << 6) | (byte & 0x3F);
+    }
+    if (cp < minimum || cp > 0x10FFFF ||
+        (cp >= 0xD800 && cp <= 0xDFFF) || cp < 0x20 ||
+        (cp >= 0x7F && cp <= 0x9F)) return false;
+    ++length;
+    const bool space = cp == 0x20 || cp == 0xA0 || cp == 0x1680 ||
+        (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028 || cp == 0x2029 ||
+        cp == 0x202F || cp == 0x205F || cp == 0x3000;
+    if (!space) nonblank = true;
+  }
+  return true;
 }
 
-std::size_t utf8Length(const std::string& s) {
-	std::size_t length = 0;
-
-	for (unsigned char c : s) {
-		if ((c & 0xC0) != 0x80) {
-			++length;
-		}
-	}
-
-	return length;
+const json& Schemas() {
+  static const json schemas = json::parse(kJsonSchemas);
+  return schemas;
 }
 
-std::optional<std::int64_t> extractQuantity(const nlohmann::json& j) {
-	if (j.is_number_unsigned()) {
-		const auto v = j.get<std::uint64_t>();
+bool MatchesType(const json& value, const json& type) {
+  if (type.is_array()) {
+    for (const auto& option : type) {
+      if (MatchesType(value, option)) return true;
+    }
+    return false;
+  }
+  if (type == "object") return value.is_object();
+  if (type == "array") return value.is_array();
+  if (type == "string") return value.is_string();
+  // Deliberately stricter than Draft 7: reject 1.0 and 1e0 for integer fields.
+  if (type == "integer") return value.is_number_integer();
+  if (type == "null") return value.is_null();
+  throw std::logic_error("Unsupported schema type");
+}
 
-		if (v < static_cast<std::uint64_t>(kQuantityMin) ||
-			v > static_cast<std::uint64_t>(kQuantityMax)) {
-			return std::nullopt;
-		}
+std::string Child(const std::string& path, const std::string& key) {
+  return path == "body" ? key : path + "." + key;
+}
 
-		return static_cast<std::int64_t>(v);
-	}
+// Small validator for the fixed, trusted Draft 7 schemas in json_schemas.h.
+// It intentionally supports only the keywords used by this project.
+// Unknown keywords fail closed, not silently. Never load a client schema.
+void CheckSchema(const json& value, const json& schema, const std::string& path,
+                 Result& result) {
+  if (!result.ok()) return;  // Bound error size even for large lists.
+  static const std::set<std::string> supported = {
+      "$ref", "type", "enum", "minimum", "maximum", "minLength", "maxLength",
+      "properties", "required", "additionalProperties", "items"};
+  for (auto it = schema.begin(); it != schema.end(); ++it) {
+    if (supported.count(it.key()) == 0) {
+      throw std::logic_error("Unsupported schema keyword");
+    }
+  }
+  if (schema.contains("$ref")) {
+    const auto ref = schema.at("$ref").get<std::string>();
+    const std::string prefix = "#/definitions/";
+    if (ref.compare(0, prefix.size(), prefix) != 0 || schema.size() != 1) {
+      throw std::logic_error("Unsupported schema reference");
+    }
+    CheckSchema(value, Schemas().at("definitions").at(ref.substr(prefix.size())),
+                path, result);
+    return;
+  }
+  if (schema.contains("type") && !MatchesType(value, schema.at("type"))) {
+    result.Add(path, "Некорректный тип данных");
+    return;
+  }
+  if (schema.contains("enum")) {
+    bool found = false;
+    for (const auto& option : schema.at("enum")) {
+      if (value == option) found = true;
+    }
+    if (!found) result.Add(path, "Недопустимое значение");
+  }
+  if (value.is_number_integer()) {
+    // All bounds are nonnegative and fit int64_t. Avoid signed/unsigned wrap.
+    if (value.is_number_unsigned()) {
+      const auto number = value.get<std::uint64_t>();
+      if ((schema.contains("minimum") && number < schema.at("minimum").get<std::uint64_t>()) ||
+          (schema.contains("maximum") && number > schema.at("maximum").get<std::uint64_t>())) {
+        result.Add(path, "Число вне допустимого диапазона");
+      }
+    } else {
+      const auto number = value.get<std::int64_t>();
+      if ((schema.contains("minimum") && number < schema.at("minimum").get<std::int64_t>()) ||
+          (schema.contains("maximum") && number > schema.at("maximum").get<std::int64_t>())) {
+        result.Add(path, "Число вне допустимого диапазона");
+      }
+    }
+  }
+  if (value.is_string()) {
+    std::size_t length;
+    bool nonblank;
+    if (!InspectText(value.get_ref<const std::string&>(), length, nonblank)) {
+      result.Add(path, "Недопустимые символы или кодировка UTF-8");
+    } else if ((schema.contains("minLength") && length < schema.at("minLength").get<std::size_t>()) ||
+               (schema.contains("maxLength") && length > schema.at("maxLength").get<std::size_t>())) {
+      result.Add(path, "Недопустимая длина строки");
+    }
+  }
+  if (value.is_object() && schema.contains("properties")) {
+    const auto& properties = schema.at("properties");
+    if (schema.contains("required")) {
+      for (const auto& key : schema.at("required")) {
+        const auto name = key.get<std::string>();
+        if (!value.contains(name)) result.Add(Child(path, name), "Обязательное поле");
+      }
+    }
+    for (auto it = value.begin(); it != value.end() && result.ok(); ++it) {
+      if (properties.contains(it.key())) {
+        CheckSchema(it.value(), properties.at(it.key()), Child(path, it.key()), result);
+      } else if (schema.value("additionalProperties", true) == false) {
+        // Do not echo arbitrary attacker-controlled keys in error messages.
+        result.Add(path, "Неизвестное поле");
+      }
+    }
+  }
+  if (value.is_array() && schema.contains("items")) {
+    for (std::size_t i = 0; i < value.size() && result.ok(); ++i) {
+      CheckSchema(value[i], schema.at("items"), path + "." + std::to_string(i), result);
+    }
+  }
+}
 
-	if (!j.is_number_integer()) {
-		return std::nullopt;
-	}
+Result ValidateSchema(const json& value, const char* name) {
+  Result result;
+  CheckSchema(value, Schemas().at("definitions").at(name), "body", result);
+  return result;
+}
 
-	const auto v = j.get<std::int64_t>();
+bool Nonblank(const std::string& text) {
+  std::size_t length;
+  bool nonblank;
+  return InspectText(text, length, nonblank) && nonblank;
+}
 
-	if (v < kQuantityMin || v > kQuantityMax) {
-		return std::nullopt;
-	}
+bool Timestamp(const std::string& s) {
+  if (s.size() != 20 && s.size() != 27) return false;
+  if (s[4] != '-' || s[7] != '-' || s[10] != 'T' || s[13] != ':' ||
+      s[16] != ':' || s.back() != 'Z') return false;
+  for (std::size_t i = 0; i + 1 < s.size(); ++i) {
+    if (i == 4 || i == 7 || i == 10 || i == 13 || i == 16) continue;
+    if (i == 19 && s.size() == 27) {
+      if (s[i] != '.') return false;
+      continue;
+    }
+    if (s[i] < '0' || s[i] > '9') return false;
+  }
+  const int year = std::stoi(s.substr(0, 4));
+  const int month = std::stoi(s.substr(5, 2));
+  const int day = std::stoi(s.substr(8, 2));
+  if (year < 1 || month < 1 || month > 12) return false;
+  const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+  return day >= 1 && day <= days[month - 1] + (month == 2 && leap) &&
+      std::stoi(s.substr(11, 2)) <= 23 && std::stoi(s.substr(14, 2)) <= 59 &&
+      std::stoi(s.substr(17, 2)) <= 59;
+}
 
-	return v;
+void Require(Result& result, bool condition, const std::string& field) {
+  if (!condition) result.Add(field, "Несогласованные данные");
+}
+
+// Structural checks have already passed. Only business relationships remain.
+void CheckOperation(const json& op, Result& result) {
+  Require(result, Nonblank(op.at("name").get<std::string>()), "name");
+  Require(result, op.at("name") == op.at("productName"), "productName");
+  Require(result, Timestamp(op.at("createdAt").get<std::string>()), "createdAt");
+  Require(result, op.at("createdAt") == op.at("date"), "date");
+  for (const char* key : {"statusId", "resultStatus", "toStatus", "targetStatus"}) {
+    Require(result, op.at("status") == op.at(key), key);
+  }
+  Require(result, op.at("previousStatus") == op.at("fromStatus"), "fromStatus");
+  if (op.at("type") == "moving") {
+    Require(result, !op.at("status").is_null(), "status");
+    Require(result, !op.at("fromStatus").is_null(), "fromStatus");
+  } else {
+    Require(result, !op.at("quantity").is_null(), "quantity");
+    if (op.at("type") == "income") {
+      Require(result, op.at("fromStatus").is_null(), "fromStatus");
+    } else {
+      // Older expense rows have no stored result. New expenses record 1 or 2.
+      const auto& status = op.at("status");
+      Require(result, status.is_null() || status == 1 || status == 2,
+              "status");
+      if (!status.is_null()) {
+        Require(result, !op.at("fromStatus").is_null(), "fromStatus");
+      }
+    }
+  }
+}
+
+void CheckProduct(const json& product, Result& result) {
+  Require(result, Nonblank(product.at("name").get<std::string>()), "name");
+  Require(result, Timestamp(product.at("createdAt").get<std::string>()), "createdAt");
+  Require(result, product.at("status") == product.at("statusId"), "statusId");
+  Require(result, product.at("stock") == product.at("remains"), "remains");
+  if (product.contains("operations")) {
+    for (const auto& op : product.at("operations")) {
+      if (!result.ok()) break;
+      CheckOperation(op, result);
+      Require(result, op.at("productId") == product.at("id"), "operations.productId");
+      Require(result, op.at("productName") == product.at("name"), "operations.productName");
+    }
+  }
+}
+
+int Hex(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
 }
 
 }  // namespace
 
-std::string normalizeName(const std::string& name) { return trim(name); }
-
-void Result::add(const std::string& field, const std::string& message) {
-	errors.push_back({field, message});
+void Result::Add(const std::string& field, const std::string& message) {
+  if (errors.size() < 16) errors.push_back({field, message});
 }
 
-const std::vector<int>& storageStatuses() {
-	static const std::vector<int> v = {1, 2, 3};
-	return v;
+std::optional<json> ParseBody(const std::string& raw) {
+  if (raw.empty() || raw.size() > kMaxBodyBytes ||
+      raw.find('\0') != std::string::npos) return std::nullopt;
+  struct InvalidBody {};
+  std::vector<std::set<std::string>> keys;
+  try {
+    auto callback = [&](int depth, json::parse_event_t event, json& value) {
+      if (depth > 16) throw InvalidBody{};
+      if (event == json::parse_event_t::object_start) keys.emplace_back();
+      if (event == json::parse_event_t::key) {
+        if (keys.empty() || !keys.back().insert(value.get<std::string>()).second) {
+          throw InvalidBody{};
+        }
+      }
+      if (event == json::parse_event_t::object_end) {
+        if (keys.empty()) throw InvalidBody{};
+        keys.pop_back();
+      }
+      return true;
+    };
+    return json::parse(raw, callback);
+  } catch (const InvalidBody&) {
+    return std::nullopt;
+  } catch (const json::exception&) {
+    return std::nullopt;
+  }
 }
 
-const std::vector<std::string>& operationTypes() {
-	static const std::vector<std::string> v = {"приход", "расход",
-											   "перемещение"};
-	return v;
+std::string NormalizeName(const std::string& name) {
+  const auto first = name.find_first_not_of(' ');
+  if (first == std::string::npos) return "";
+  return name.substr(first, name.find_last_not_of(' ') - first + 1);
 }
 
-bool isStorageStatus(int s) {
-	return db_mapping::parseStatusId(s).has_value();
+Result ValidateProductCreate(const json& body) {
+  auto result = ValidateSchema(body, "productCreate");
+  if (result.ok() && !Nonblank(body.at("name").get<std::string>())) {
+    result.Add("name", "Наименование не может быть пустым");
+  }
+  return result;
 }
 
-bool isOperationType(const std::string& s) {
-	const auto& v = operationTypes();
-	return std::find(v.begin(), v.end(), s) != v.end();
+OperationValidation ValidateOperationCreate(const json& body) {
+  OperationValidation out;
+  out.result = ValidateSchema(body, "operationCreate");
+  if (!out.result.ok()) return out;
+  const auto& type = body.at("type");
+  if (type == "income" || type == "приход") out.request.type = OperationType::Income;
+  else if (type == "write_down" || type == "расход") out.request.type = OperationType::Expense;
+  else out.request.type = OperationType::Move;
+  const bool move = out.request.type == OperationType::Move;
+  if (body.contains("quantity")) out.request.quantity = body.at("quantity").get<std::int64_t>();
+  else if (move) out.request.quantity = 1;
+  else out.result.Add("quantity", "Количество обязательно");
+  if (move) {
+    if (!body.contains("targetStatus") || body.at("targetStatus").is_null()) {
+      out.result.Add("targetStatus", "Укажите новый статус");
+    } else {
+      const auto& value = body.at("targetStatus");
+      if (value.is_string()) {
+        out.request.target_status = db_mapping::ParseLegacyStatus(value.get<std::string>());
+      } else {
+        out.request.target_status = db_mapping::ParseStatusId(value.get<int>());
+      }
+      if (!out.request.target_status) out.result.Add("targetStatus", "Недопустимый статус");
+    }
+  } else if (body.contains("targetStatus") && !body.at("targetStatus").is_null()) {
+    out.result.Add("targetStatus", "Статус допустим только при перемещении");
+  }
+  return out;
 }
 
-std::optional<OperationType> parseOperationType(const std::string& s) {
-	if (s == "приход" || s == "income") {
-		return OperationType::Income;
-	}
-	if (s == "расход" || s == "write_down") {
-		return OperationType::Expense;
-	}
-	if (s == "перемещение" || s == "moving") {
-		return OperationType::Move;
-	}
-	return std::nullopt;
+std::optional<std::string> DecodeUrl(const std::string& raw, bool query) {
+  if (raw.size() > kMaxTargetBytes) return std::nullopt;
+  std::string decoded;
+  for (std::size_t i = 0; i < raw.size(); ++i) {
+    char c = raw[i];
+    if (c == '%') {
+      if (i + 2 >= raw.size()) return std::nullopt;
+      const int a = Hex(raw[i + 1]);
+      const int b = Hex(raw[i + 2]);
+      if (a < 0 || b < 0) return std::nullopt;
+      c = static_cast<char>(a * 16 + b);
+      i += 2;
+    } else if (query && c == '+') {
+      c = ' ';
+    }
+    decoded += c;
+  }
+  std::size_t length;
+  bool nonblank;
+  if (!InspectText(decoded, length, nonblank)) return std::nullopt;
+  return decoded;
 }
 
-std::string toString(OperationType t) {
-	switch (t) {
-		case OperationType::Income:
-			return "приход";
-		case OperationType::Expense:
-			return "расход";
-		case OperationType::Move:
-			return "перемещение";
-	}
-	return "";
+std::optional<int> ParseId(const std::string& raw) {
+  if (raw.empty() || raw.size() > 10) return std::nullopt;
+  int id = 0;
+  const auto parsed = std::from_chars(raw.data(), raw.data() + raw.size(), id);
+  if (parsed.ec != std::errc{} || parsed.ptr != raw.data() + raw.size() || id <= 0) return std::nullopt;
+  return id;
 }
 
-Result validateProductCreate(const nlohmann::json& body) {
-	Result r;
-
-	if (!body.is_object()) {
-		r.add("body", "тело запроса должно быть JSON-объектом");
-		return r;
-	}
-
-	if (!body.contains("name")) {
-		r.add("name", "наименование обязательно");
-		return r;
-	}
-
-	if (!body["name"].is_string()) {
-		r.add("name", "наименование должно быть строкой");
-		return r;
-	}
-
-	const std::string name = normalizeName(body["name"].get<std::string>());
-
-	if (name.empty()) {
-		r.add("name", "наименование не может быть пустым");
-	} else if (name.find('\0') != std::string::npos) {
-		r.add("name", "Недопустимый нулевой символ");
-	} else if (utf8Length(name) > kNameMaxLength) {
-		r.add("name", "наименование не более 200 символов");
-	}
-
-	return r;
+Result ValidateSearch(const std::string& search, const std::string& sort) {
+  return ValidateSchema(json{{"search", search}, {"sort", sort}}, "productQuery");
 }
 
-OperationValidation validateOperationCreate(const nlohmann::json& body) {
-	OperationValidation out;
-	Result& r = out.result;
-
-	if (!body.is_object()) {
-		r.add("body", "тело запроса должно быть JSON-объектом");
-		return out;
-	}
-
-	if (!body.contains("type") || !body["type"].is_string()) {
-		r.add("type", "тип операции обязателен и должен быть строкой");
-		return out;
-	}
-
-	const auto parsedType = parseOperationType(body["type"].get<std::string>());
-	if (!parsedType.has_value()) {
-		r.add("type", "тип должен быть одним из: приход, расход, перемещение");
-		return out;
-	}
-	out.request.type = *parsedType;
-	if (body.contains("quantity")) {
-		const auto q = extractQuantity(body["quantity"]);
-		if (!q.has_value()) {
-			r.add("quantity",
-				  "количество должно быть целым числом от 1 до 100000");
-		} else {
-			out.request.quantity = *q;
-		}
-	} else if (out.request.type == OperationType::Move) {
-		out.request.quantity = 1;
-	} else {
-		r.add("quantity", "количество обязательно");
-	}
-	if (out.request.type == OperationType::Move) {
-		if (!body.contains("targetStatus") || body["targetStatus"].is_null()) {
-			r.add("targetStatus",
-				  "для перемещения обязательно указать новый статус");
-		} else {
-			const auto& value = body["targetStatus"];
-			std::optional<db_mapping::ProductStatus> status;
-			if (value.is_number_integer()) {
-				if (value == 1) status = db_mapping::ProductStatus::OnWarehouse;
-				if (value == 2) status = db_mapping::ProductStatus::Given;
-				if (value == 3) status = db_mapping::ProductStatus::Reserved;
-			} else if (value.is_string()) {
-				status = db_mapping::parseLegacyStatus(value.get<std::string>());
-			}
-			if (!status) r.add("targetStatus", "Expected status ID 1, 2 or 3");
-			else out.request.targetStatus = status;
-		}
-	} else {
-		if (body.contains("targetStatus") && !body["targetStatus"].is_null()) {
-			r.add("targetStatus",
-				  "targetStatus допустим только для типа «перемещение»");
-		}
-	}
-
-	return out;
+Result ValidateProductQuery(const std::string& raw, ProductQuery& query) {
+  Result result;
+  query = {};
+  if (raw.size() > kMaxTargetBytes) {
+    result.Add("query", "Слишком длинный запрос");
+    return result;
+  }
+  json values = json::object();
+  std::size_t pos = 0;
+  while (pos < raw.size()) {
+    const auto end = raw.find('&', pos);
+    const auto item = raw.substr(pos, end == std::string::npos ? end : end - pos);
+    const auto eq = item.find('=');
+    const auto key = DecodeUrl(item.substr(0, eq), true);
+    const auto value = DecodeUrl(eq == std::string::npos ? "" : item.substr(eq + 1), true);
+    if (!key || !value || (*key != "search" && *key != "sort") || values.contains(*key)) {
+      result.Add("query", "Некорректный, неизвестный или повторный параметр");
+      return result;
+    }
+    values[*key] = *value;
+    if (end == std::string::npos) break;
+    pos = end + 1;
+    if (pos == raw.size()) {
+      result.Add("query", "Пустой параметр");
+      return result;
+    }
+  }
+  result = ValidateSchema(values, "productQuery");
+  if (result.ok()) {
+    query.search = values.value("search", std::string{});
+    query.sort = values.value("sort", std::string{});
+  }
+  return result;
 }
 
-}  
+Result ValidateResponse(const json& body, ResponseContract contract) {
+  const char* name = nullptr;
+  switch (contract) {
+    case ResponseContract::Product: name = "product"; break;
+    case ResponseContract::ProductWithOperations: name = "productWithOperations"; break;
+    case ResponseContract::ProductList: name = "productList"; break;
+    case ResponseContract::Operation: name = "operation"; break;
+    case ResponseContract::OperationList: name = "operationList"; break;
+    case ResponseContract::Statuses: name = "statuses"; break;
+    case ResponseContract::Error: name = "error"; break;
+  }
+  if (!name) throw std::logic_error("Unknown response contract");
+  auto result = ValidateSchema(body, name);
+  if (!result.ok()) return result;
+  switch (contract) {
+    case ResponseContract::Product:
+    case ResponseContract::ProductWithOperations: CheckProduct(body, result); break;
+    case ResponseContract::Operation: CheckOperation(body, result); break;
+    case ResponseContract::ProductList:
+    case ResponseContract::OperationList:
+      for (const auto& item : body) {
+        if (!result.ok()) break;
+        if (contract == ResponseContract::ProductList) CheckProduct(item, result);
+        else CheckOperation(item, result);
+      }
+      break;
+    case ResponseContract::Statuses: break;
+    case ResponseContract::Error:
+      Require(result, Nonblank(body.at("message").get<std::string>()), "message");
+      if (body.contains("fields")) {
+        for (const auto& field : body.at("fields")) {
+          Require(result, Nonblank(field.at("field").get<std::string>()) && Nonblank(field.at("message").get<std::string>()), "fields");
+        }
+      }
+      break;
+  }
+  return result;
+}
 
-namespace validation {
-namespace {
-using json = nlohmann::json;
-constexpr std::int64_t kMaxSafeInteger = 9007199254740991LL;
-bool integer(const json& v, std::int64_t min, std::int64_t max) {
-	if (!v.is_number_integer()) return false;
-	if (v.is_number_unsigned()) {
-		const auto n = v.get<std::uint64_t>();
-		return n <= static_cast<std::uint64_t>(max) && n >= static_cast<std::uint64_t>(min);
-	}
-	const auto n = v.get<std::int64_t>();
-	return n >= min && n <= max;
+std::string CheckedDump(const json& body, ResponseContract contract) {
+  if (!ValidateResponse(body, contract).ok()) {
+    throw std::runtime_error("Invalid API response");
+  }
+  return body.dump();
 }
-bool text(const json& v) {
-	return v.is_string() && !trim(v.get<std::string>()).empty() && v.get<std::string>().find('\0') == std::string::npos;
-}
-bool timestamp(const json& v) {
-	if (!text(v)) return false;
-	const auto s = v.get<std::string>();
-	// SQL emits UTC ISO timestamps, optionally with microseconds.
-	if (s.size() != 20 && s.size() != 27) return false;
-	if (s[4] != '-' || s[7] != '-' || s[10] != 'T' || s[13] != ':' || s[16] != ':' || s.back() != 'Z') return false;
-	for (std::size_t i = 0; i + 1 < s.size(); ++i) {
-		if (i == 4 || i == 7 || i == 10 || i == 13 || i == 16) continue;
-		if (i == 19 && s.size() == 27) { if (s[i] != '.') return false; continue; }
-		if (s[i] < '0' || s[i] > '9') return false;
-	}
-	const int year = std::stoi(s.substr(0,4)), month = std::stoi(s.substr(5,2)), day = std::stoi(s.substr(8,2));
-	if (year < 1 || month < 1 || month > 12) return false;
-	const int days[] = {31,28,31,30,31,30,31,31,30,31,30,31};
-	const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-	return day >= 1 && day <= days[month-1] + (month == 2 && leap) && std::stoi(s.substr(11,2)) <= 23 && std::stoi(s.substr(14,2)) <= 59 && std::stoi(s.substr(17,2)) <= 59;
-}
-void require(Result& r, bool ok, const std::string& field) {
-	if (!ok) r.add(field, "Invalid response field");
-}
-const json& field(const json& j, const char* key) {
-	static const json missing(json::value_t::discarded);
-	if (!j.is_object()) return missing;
-	auto it = j.find(key);
-	return it == j.end() ? missing : *it;
-}
-void alias(Result& r, const json& j, const char* a, const char* b) {
-	require(r, j.contains(a) && j.contains(b) && j[a] == j[b], a);
-}
-void checkOperation(Result& r, const json& j) {
-	if (!j.is_object()) { r.add("operation", "Expected object"); return; }
-	require(r, integer(field(j,"id"),1,kMaxSafeInteger), "id");
-	require(r, integer(field(j,"productId"),1,2147483647), "productId");
-	require(r, text(field(j,"productName")), "productName");
-	require(r, text(field(j,"name")), "name");
-	alias(r,j,"productName","name");
-	require(r, timestamp(field(j,"createdAt")), "createdAt");
-	alias(r,j,"createdAt","date");
-	const auto& t = field(j,"type");
-	const bool move = t == "moving";
-	const bool income = t == "income";
-	const bool expense = t == "write_down";
-	require(r, move || t == "income" || t == "write_down", "type");
-	const auto& q = field(j,"quantity");
-	require(r, integer(q,kQuantityMin,kQuantityMax) || (move && q.is_null()), "quantity");
-	if (move) {
-		for (const char* k : {"status","statusId","resultStatus","previousStatus","fromStatus","toStatus","targetStatus"}) {
-			require(r, integer(field(j,k),1,3), k);
-		}
-	} else if (income) {
-		require(r, field(j,"previousStatus").is_null(), "previousStatus");
-		require(r, field(j,"fromStatus").is_null(), "fromStatus");
-		for (const char* k : {"status","statusId","resultStatus","toStatus","targetStatus"}) {
-			const auto& v = field(j,k);
-			require(r, v.is_null() || integer(v,1,3), k);
-		}
-	} else if (expense) {
-		for (const char* k : {"status","statusId","resultStatus","toStatus","targetStatus"}) {
-			require(r, field(j,k).is_null(), k);
-		}
-		for (const char* k : {"previousStatus","fromStatus"}) {
-			const auto& v = field(j,k);
-			require(r, v.is_null() || integer(v,1,3), k);
-		}
-	}
-	for (const char* k : {"statusId","resultStatus","toStatus","targetStatus"}) alias(r,j,"status",k);
-	alias(r,j,"previousStatus","fromStatus");
-}
-void checkProduct(Result& r, const json& j, bool operations) {
-	if (!j.is_object()) { r.add("product", "Expected object"); return; }
-	require(r, integer(field(j,"id"),1,2147483647), "id");
-	const auto& name = field(j,"name");
-	require(r, text(name) && utf8Length(name.get<std::string>()) <= kNameMaxLength, "name");
-	for (const char* k : {"status","statusId"}) require(r, integer(field(j,k),1,3), k);
-	alias(r,j,"status","statusId");
-	for (const char* k : {"stock","remains"}) require(r, integer(field(j,k),0,kMaxSafeInteger), k);
-	alias(r,j,"stock","remains");
-	require(r, timestamp(field(j,"createdAt")), "createdAt");
-	require(r, field(j,"actions").is_string(), "actions");
-	if (operations) {
-		const auto& ops = field(j,"operations");
-		if (!ops.is_array()) { r.add("operations","Expected array"); return; }
-		for (const auto& o : ops) {
-			checkOperation(r,o);
-			require(r, o.is_object() && o.contains("productId") && j.contains("id") && o["productId"] == j["id"], "operations.productId");
-			require(r, o.is_object() && o.contains("productName") && j.contains("name") && o["productName"] == j["name"], "operations.productName");
-		}
-	}
-}
-}
-Result validateResponse(const nlohmann::json& j, ResponseContract contract) {
-	Result r;
-	switch (contract) {
-		case ResponseContract::Product: checkProduct(r,j,false); break;
-		case ResponseContract::ProductWithOperations: checkProduct(r,j,true); break;
-		case ResponseContract::Operation: checkOperation(r,j); break;
-		case ResponseContract::ProductList:
-		case ResponseContract::OperationList:
-			if (!j.is_array()) r.add("body","Expected array");
-			else for (const auto& v : j) {
-				if (contract == ResponseContract::ProductList) checkProduct(r,v,false);
-				else checkOperation(r,v);
-			}
-			break;
-		case ResponseContract::Statuses: {
-			const auto& a = field(j,"statuses");
-			require(r, a.is_array() && a.size() == 3 && integer(a[0],1,1) && integer(a[1],2,2) && integer(a[2],3,3), "statuses");
-			break;
-		}
-		case ResponseContract::Error:
-			require(r,text(field(j,"code")),"code");
-			require(r,text(field(j,"message")),"message");
-			if (j.contains("fields")) {
-				if (!j["fields"].is_array()) r.add("fields","Expected array");
-				else for (const auto& f : j["fields"]) {
-					require(r,text(field(f,"field")),"fields.field");
-					require(r,text(field(f,"message")),"fields.message");
-				}
-			}
-			break;
-	}
-	return r;
-}
-std::string checkedDump(const json& j, ResponseContract contract) {
-	const auto result = validateResponse(j,contract);
-	if (!result.ok()) throw std::runtime_error("Invalid API response: " + result.errors.front().field);
-	return j.dump();
-}
-}
+
+}  // namespace validation

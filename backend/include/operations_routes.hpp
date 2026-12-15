@@ -1,12 +1,15 @@
 #pragma once
+
 #include <string>
+
 #include "data_base_pool.h"
 
 struct HttpResponse {
-    int status_code = 200;
-    std::string content_type = "application/json; charset=utf-8";
-    std::string body;
+  int status_code = 200;
+  std::string content_type = "application/json; charset=utf-8";
+  std::string body;
 };
 
-HttpResponse handle_create_operation(DbPool& db, int product_id, const std::string& raw_body);
-HttpResponse handle_list_operations(DbPool& db);
+HttpResponse HandleCreateOperation(DbPool& db, int product_id,
+                                   const std::string& raw_body);
+HttpResponse HandleListOperations(DbPool& db);
