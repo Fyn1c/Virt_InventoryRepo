@@ -52,9 +52,9 @@ SELECT id, 'move', 7,    'on warehouse', 'reserved',      now() - INTERVAL '9 da
 UNION ALL
 SELECT id, 'move', 7,    'reserved',     'on warehouse',  now() - INTERVAL '8 days'  FROM test_products WHERE name = 'Lamp'
 UNION ALL
-SELECT id, 'out',  7,    NULL,           NULL,            now() - INTERVAL '5 days'  FROM test_products WHERE name = 'Lamp'
+SELECT id, 'out',  6,    NULL,           NULL,            now() - INTERVAL '5 days'  FROM test_products WHERE name = 'Lamp'
 UNION ALL
-SELECT id, 'move', 0,    'on warehouse', 'given',         now() - INTERVAL '3 days'  FROM test_products WHERE name = 'Lamp';
+SELECT id, 'move', 1,    'on warehouse', 'given',         now() - INTERVAL '3 days'  FROM test_products WHERE name = 'Lamp';
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   20,   NULL,           NULL,            now() - INTERVAL '10 days' FROM test_products WHERE name = 'Shelf'
