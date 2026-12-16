@@ -24,16 +24,16 @@ SELECT id, 'in',   7,    NULL,           NULL,    now() - INTERVAL '10 days' FRO
 UNION ALL
 SELECT id, 'out',  5,    NULL,           NULL,    now() - INTERVAL '8 days'  FROM test_products WHERE name = 'Table'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'given', now() - INTERVAL '5 days'  FROM test_products WHERE name = 'Table';
+SELECT id, 'move', 2,    'on warehouse', 'given', now() - INTERVAL '5 days'  FROM test_products WHERE name = 'Table';
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   3,    NULL,           NULL,            now() - INTERVAL '10 days' FROM test_products WHERE name = 'Chair'
 UNION ALL
 SELECT id, 'in',   5,    NULL,           NULL,            now() - INTERVAL '8 days'  FROM test_products WHERE name = 'Chair'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'reserved',      now() - INTERVAL '5 days'  FROM test_products WHERE name = 'Chair'
+SELECT id, 'move', 8,    'on warehouse', 'reserved',      now() - INTERVAL '5 days'  FROM test_products WHERE name = 'Chair'
 UNION ALL
-SELECT id, 'move', NULL, 'reserved',     'on warehouse',  now() - INTERVAL '3 days'  FROM test_products WHERE name = 'Chair';
+SELECT id, 'move', 8,    'reserved',     'on warehouse',  now() - INTERVAL '3 days'  FROM test_products WHERE name = 'Chair';
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   7,    NULL,           NULL,    now() - INTERVAL '10 days' FROM test_products WHERE name = 'Hammer'
@@ -48,13 +48,13 @@ SELECT id, 'out',  10,     NULL,         NULL,    now() - INTERVAL '8 days'  FRO
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   7,    NULL,           NULL,            now() - INTERVAL '10 days' FROM test_products WHERE name = 'Lamp'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'reserved',      now() - INTERVAL '9 days'  FROM test_products WHERE name = 'Lamp'
+SELECT id, 'move', 7,    'on warehouse', 'reserved',      now() - INTERVAL '9 days'  FROM test_products WHERE name = 'Lamp'
 UNION ALL
-SELECT id, 'move', NULL, 'reserved',     'on warehouse',  now() - INTERVAL '8 days'  FROM test_products WHERE name = 'Lamp'
+SELECT id, 'move', 7,    'reserved',     'on warehouse',  now() - INTERVAL '8 days'  FROM test_products WHERE name = 'Lamp'
 UNION ALL
 SELECT id, 'out',  7,    NULL,           NULL,            now() - INTERVAL '5 days'  FROM test_products WHERE name = 'Lamp'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'given',         now() - INTERVAL '3 days'  FROM test_products WHERE name = 'Lamp';
+SELECT id, 'move', 0,    'on warehouse', 'given',         now() - INTERVAL '3 days'  FROM test_products WHERE name = 'Lamp';
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   20,   NULL,           NULL,            now() - INTERVAL '10 days' FROM test_products WHERE name = 'Shelf'
@@ -63,7 +63,7 @@ SELECT id, 'in',   5,    NULL,           NULL,            now() - INTERVAL '9 da
 UNION ALL
 SELECT id, 'out',  8,    NULL,           NULL,            now() - INTERVAL '7 days'  FROM test_products WHERE name = 'Shelf'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'reserved',      now() - INTERVAL '4 days'  FROM test_products WHERE name = 'Shelf';
+SELECT id, 'move', 17,   'on warehouse', 'reserved',      now() - INTERVAL '4 days'  FROM test_products WHERE name = 'Shelf';
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   50,   NULL,           NULL,    now() - INTERVAL '10 days' FROM test_products WHERE name = 'Notebook'
@@ -73,7 +73,7 @@ SELECT id, 'out',  50,   NULL,           NULL,    now() - INTERVAL '6 days'  FRO
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   4,    NULL,           NULL,    now() - INTERVAL '10 days' FROM test_products WHERE name = 'Monitor'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'given', now() - INTERVAL '7 days'  FROM test_products WHERE name = 'Monitor';
+SELECT id, 'move', 4,    'on warehouse', 'given', now() - INTERVAL '7 days'  FROM test_products WHERE name = 'Monitor';
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   15,   NULL,           NULL,    now() - INTERVAL '10 days' FROM test_products WHERE name = 'Keyboard'
@@ -89,7 +89,7 @@ SELECT id, 'out',  12,   NULL,           NULL,            now() - INTERVAL '8 da
 UNION ALL
 SELECT id, 'in',   6,    NULL,           NULL,            now() - INTERVAL '5 days'  FROM test_products WHERE name = 'Mouse'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'reserved',      now() - INTERVAL '2 days'  FROM test_products WHERE name = 'Mouse';
+SELECT id, 'move', 6,    'on warehouse', 'reserved',      now() - INTERVAL '2 days'  FROM test_products WHERE name = 'Mouse';
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   100,  NULL,           NULL,    now() - INTERVAL '10 days' FROM test_products WHERE name = 'Cable'
@@ -103,9 +103,9 @@ SELECT id, 'out',  20,   NULL,           NULL,    now() - INTERVAL '2 days'  FRO
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   2,    NULL,           NULL,            now() - INTERVAL '10 days' FROM test_products WHERE name = 'Printer'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'reserved',      now() - INTERVAL '7 days'  FROM test_products WHERE name = 'Printer'
+SELECT id, 'move', 2,    'on warehouse', 'reserved',      now() - INTERVAL '7 days'  FROM test_products WHERE name = 'Printer'
 UNION ALL
-SELECT id, 'move', NULL, 'reserved',     'given',         now() - INTERVAL '3 days'  FROM test_products WHERE name = 'Printer';
+SELECT id, 'move', 2,    'reserved',     'given',         now() - INTERVAL '3 days'  FROM test_products WHERE name = 'Printer';
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   500,  NULL,           NULL,    now() - INTERVAL '10 days' FROM test_products WHERE name = 'Paper'
@@ -119,8 +119,8 @@ SELECT id, 'out',  300,  NULL,           NULL,    now() - INTERVAL '1 day'   FRO
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   1,    NULL,           NULL,            now() - INTERVAL '10 days' FROM test_products WHERE name = 'Stapler'
 UNION ALL
-SELECT id, 'move', NULL, 'on warehouse', 'given',         now() - INTERVAL '6 days'  FROM test_products WHERE name = 'Stapler'
+SELECT id, 'move', 1,    'on warehouse', 'given',         now() - INTERVAL '6 days'  FROM test_products WHERE name = 'Stapler'
 UNION ALL
-SELECT id, 'move', NULL, 'given',        'on warehouse',  now() - INTERVAL '2 days'  FROM test_products WHERE name = 'Stapler';
+SELECT id, 'move', 1,    'given',        'on warehouse',  now() - INTERVAL '2 days'  FROM test_products WHERE name = 'Stapler';
 
 COMMIT;
