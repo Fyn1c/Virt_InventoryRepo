@@ -1,19 +1,21 @@
 #pragma once
-#include <boost/beast/core.hpp>
-#include <boost/beast/http.hpp>
-#include <boost/asio/ip/tcp.hpp>
+
+#include <chrono>
 #include <string>
+
+#include <boost/asio/ip/tcp.hpp>
+
 #include "data_base_pool.h"
 
 class Server {
-public:
-    Server(const std::string& address, unsigned short port, DbPool& db);
-    void run();
+ public:
+  Server(const std::string& address, unsigned short port, DbPool& db);
+  void Run();
 
-private:
-    DbPool& db_;
-    void handle_session(boost::asio::ip::tcp::socket& socket);
-
-    std::string address_;
-    unsigned short port_;
+ private:
+  void HandleSession(boost::asio::ip::tcp::socket& socket,
+                     std::chrono::steady_clock::time_point deadline);
+  DbPool& db_;
+  std::string address_;
+  unsigned short port_;
 };

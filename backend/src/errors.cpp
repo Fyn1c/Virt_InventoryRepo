@@ -1,29 +1,34 @@
-#include "../include/errors.h"
+#include "errors.h"
 
-nlohmann::json ApiError::to_json() const {
-    nlohmann::json j;
-    j["code"] = code;
-    j["message"] = message;
-    if (!fields.empty()) {
-        j["fields"] = nlohmann::json::array();
-        for (auto& f : fields) {
-            j["fields"].push_back({{"field", f.field}, {"message", f.message}});
-        }
+nlohmann::json ApiError::ToJson() const {
+  nlohmann::json body = {{"code", code}, {"message", message}};
+  if (!fields.empty()) {
+    body["fields"] = nlohmann::json::array();
+    for (const auto& field : fields) {
+      body["fields"].push_back({{"field", field.field}, {"message", field.message}});
     }
-    return j;
+  }
+  return body;
 }
 
-ApiError ApiError::validation_error(
-    const std::vector<validation::FieldError>& fields) {
-    return {400, "validation_error", "Ошибка валидации", fields};
+ApiError ApiError::ValidationError(const std::vector<validation::FieldError>& fields) {
+  return {400, "validation_error", "Ошибка валидации", fields};
 }
-ApiError ApiError::not_found(const std::string& what) {
-    return {404, "not_found", what, {}};
+ApiError ApiError::NotFound(const std::string& what) {
+  return {404, "not_found", what, {}};
 }
-ApiError ApiError::insufficient_stock(const std::string& message) {
-    return {400, "insufficient_stock", message, {{"quantity", message}}};
+ApiError ApiError::InsufficientStock(const std::string& message) {
+  return {400, "insufficient_stock", message, {{"quantity", message}}};
 }
-ApiError ApiError::internal(const std::string& message) {
-    return {500, "internal_error", message, {}};
+ApiError ApiError::Internal() {
+  return {500, "internal_error", "Внутренняя ошибка сервера", {}};
 }
 
+HttpResponse JsonResponse(int status, const nlohmann::json& body,
+                          validation::ResponseContract contract) {
+  return {status, "application/json; charset=utf-8", validation::CheckedDump(body, contract)};
+}
+
+HttpResponse ErrorResponse(const ApiError& error) {
+  return JsonResponse(error.http_status, error.ToJson(), validation::ResponseContract::Error);
+}

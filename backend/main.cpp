@@ -1,17 +1,19 @@
-#include "include/server.h"
-#include "include/config.h"
-#include "include/data_base_pool.h"
 #include <iostream>
 
+#include "config.h"
+#include "data_base_pool.h"
+#include "server.h"
+
 int main() {
-    try {
-        Config config = Config::from_env();
-        DbPool data_base(config.db_connection_string(), 4);
-        Server server(config.host, config.port, data_base);
-        server.run();
-    } catch (const std::exception& e) {
-        std::cerr << "Fatal: " << e.what() << "\n";
-        return 1;
-    }
-    return 0;
+  try {
+    const Config config = Config::FromEnv();
+    DbPool db(config.DbConnectionString(), 4);
+    Server server(config.host, config.port, db);
+    server.Run();
+  } catch (const std::exception&) {
+    // Do not log connection strings, credentials or user-controlled text.
+    std::cerr << "Fatal: backend startup or server error\n";
+    return 1;
+  }
+  return 0;
 }

@@ -1,20 +1,32 @@
 #pragma once
-#include "db_mapping.h"
+
+#include <string>
+
 #include <libpq-fe.h>
 #include <nlohmann/json.hpp>
 
-inline nlohmann::json operationJson(PGresult* r, int i = 0) {
-	using nlohmann::json;
-	auto status = [&](int col) -> json {
-		return PQgetisnull(r, i, col) ? json(nullptr) : json(db_mapping::statusId(PQgetvalue(r, i, col)));
-	};
-	const auto to = status(5), from = status(7);
-	return {{"id", std::stoll(PQgetvalue(r, i, 0))},
-		{"productId", std::stoi(PQgetvalue(r, i, 1))},
-		{"productName", PQgetvalue(r, i, 2)}, {"name", PQgetvalue(r, i, 2)},
-		{"type", db_mapping::typeFromDb(PQgetvalue(r, i, 3))},
-		{"quantity", PQgetisnull(r, i, 4) ? json(nullptr) : json(std::stoi(PQgetvalue(r, i, 4)))},
-		{"createdAt", PQgetvalue(r, i, 6)}, {"date", PQgetvalue(r, i, 6)},
-		{"resultStatus", to}, {"previousStatus", from}, {"fromStatus", from},
-		{"toStatus", to}, {"targetStatus", to}, {"status", to}, {"statusId", to}};
+#include "db_mapping.h"
+
+inline nlohmann::json ReadStatus(PGresult* result, int row, int column) {
+  if (PQgetisnull(result, row, column)) return nullptr;
+  return db_mapping::StatusId(PQgetvalue(result, row, column));
+}
+
+inline nlohmann::json OperationJson(PGresult* result, int row = 0) {
+  using nlohmann::json;
+  const auto to = ReadStatus(result, row, 5);
+  const auto from = ReadStatus(result, row, 7);
+  const std::string name = PQgetvalue(result, row, 2);
+  const std::string date = PQgetvalue(result, row, 6);
+  json quantity = nullptr;
+  if (!PQgetisnull(result, row, 4)) {
+    quantity = std::stoi(PQgetvalue(result, row, 4));
+  }
+  return {{"id", std::stoll(PQgetvalue(result, row, 0))},
+          {"productId", std::stoi(PQgetvalue(result, row, 1))},
+          {"productName", name}, {"name", name},
+          {"type", db_mapping::TypeFromDb(PQgetvalue(result, row, 3))},
+          {"quantity", quantity}, {"createdAt", date}, {"date", date},
+          {"resultStatus", to}, {"previousStatus", from}, {"fromStatus", from},
+          {"toStatus", to}, {"targetStatus", to}, {"status", to}, {"statusId", to}};
 }
