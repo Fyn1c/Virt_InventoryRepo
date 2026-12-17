@@ -24,6 +24,8 @@ RUN curl -fsSL \
     && chmod +x /usr/local/bin/minikube
 
 
+WORKDIR /app
+
 COPY . .
 
 RUN chmod +x entrypoint.sh
