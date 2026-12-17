@@ -1,19 +1,27 @@
 FROM docker:27-dind
 
-RUN apk add --no-cache bash curl libc6-compat
+ARG TARGETARCH
+ARG KUBECTL_VERSION=v1.37.4
+ARG MINIKUBE_VERSION=v1.39.0
 
+RUN apk add --no-cache bash curl libc6-compat ca-certificates
 
-RUN curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl" \
-    && install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl \
-    && rm kubectl
+# Установка kubectl под архитектуру целевой сборки
+RUN set -eux; \
+    case "${TARGETARCH}" in \
+        amd64|arm64) ;; \
+        *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL \
+        "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" \
+        -o /usr/local/bin/kubectl; \
+    chmod +x /usr/local/bin/kubectl
 
-RUN curl -Lo minikube https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64 \
-    && chmod +x minikube \
-    && mkdir -p /usr/local/bin/ \
-    && install minikube /usr/local/bin/ \
-    && rm minikube
-
-WORKDIR /app
+# Установка Minikube под архитектуру целевой сборки
+RUN curl -fsSL \
+    "https://github.com/kubernetes/minikube/releases/download/${MINIKUBE_VERSION}/minikube-linux-${TARGETARCH}"  \
+    -o /usr/local/bin/minikube \
+    && chmod +x /usr/local/bin/minikube
 
 
 COPY . .
