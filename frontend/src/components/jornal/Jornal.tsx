@@ -61,7 +61,7 @@ export const Jornal: React.FC<Props> = ({ data, goods }) => {
             <td colSpan={6} className="empty-row">Операций пока нет</td>
           </tr>
         ) : (
-          data.map((item) => {
+          data.slice(0, 100).map((item) => {
             const product = goods.find(
               (good) => good.id === item.productId
             );
