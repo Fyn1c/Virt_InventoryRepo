@@ -46,6 +46,15 @@ class ApiCase(unittest.TestCase):
         return path, result
 
     def cleanup_product(self, path):
+        status, response = call("GET", path)
+        if status == 404:
+            return
+        self.assertEqual(status, 200)
+        stock = response["stock"]
+        while stock > 0:
+            amount = min(stock, 100000)
+            self.operation(path, "write_down", amount)
+            stock -= amount
         status, response = call("DELETE", path)
         self.assertIn(status, (204, 404), response)
 

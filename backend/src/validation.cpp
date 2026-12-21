@@ -293,14 +293,16 @@ OperationValidation ValidateOperationCreate(const json& body) {
   OperationValidation out;
   out.result = ValidateSchema(body, "operationCreate");
   if (!out.result.ok()) return out;
+  if (body.contains("comment") && !Nonblank(body.at("comment").get<std::string>())) {
+    out.result.Add("comment", "Введите текст комментария");
+  }
   const auto& type = body.at("type");
   if (type == "income" || type == "приход") out.request.type = OperationType::Income;
   else if (type == "write_down" || type == "расход") out.request.type = OperationType::Expense;
   else out.request.type = OperationType::Move;
   const bool move = out.request.type == OperationType::Move;
   if (body.contains("quantity")) out.request.quantity = body.at("quantity").get<std::int64_t>();
-  else if (move) out.request.quantity = 1;
-  else out.result.Add("quantity", "Количество обязательно");
+  else if (!move) out.result.Add("quantity", "Количество обязательно");
   if (move) {
     if (!body.contains("targetStatus") || body.at("targetStatus").is_null()) {
       out.result.Add("targetStatus", "Укажите новый статус");

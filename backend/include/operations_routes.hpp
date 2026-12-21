@@ -10,5 +10,7 @@ struct HttpResponse {
   std::string body;
 };
 
-HttpResponse HandleCreateOperation(DbPool& db, int product_id, const std::string& raw_body);
-HttpResponse HandleListOperations(DbPool& db);
+HttpResponse HandleCreateOperation(DbPool& db, int product_id,
+                                   const std::string& raw_body);
+HttpResponse HandleListOperations(DbPool& db, const std::string& query,
+                                  bool csv);

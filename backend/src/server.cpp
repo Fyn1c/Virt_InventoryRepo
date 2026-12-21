@@ -1,5 +1,9 @@
 #include "server.h"
 
+#include <boost/asio/post.hpp>
+#include <boost/asio/thread_pool.hpp>
+#include <boost/beast/core.hpp>
+#include <boost/beast/http.hpp>
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>
@@ -9,11 +13,6 @@
 #include <memory>
 #include <mutex>
 #include <thread>
-
-#include <boost/asio/post.hpp>
-#include <boost/asio/thread_pool.hpp>
-#include <boost/beast/core.hpp>
-#include <boost/beast/http.hpp>
 
 #include "errors.h"
 #include "product_routes.h"
@@ -81,25 +80,30 @@ HttpResponse StaticFile(const std::string& path) {
     }
   }
   const bool index = *decoded == "/" || *decoded == "/index.html";
-  const bool asset = decoded->compare(0, 8, "/assets/") == 0 || *decoded == "/favicon.ico" || *decoded == "/vite.svg";
+  const bool asset = decoded->compare(0, 8, "/assets/") == 0 ||
+                     *decoded == "/favicon.ico" || *decoded == "/vite.svg";
   if (!index && !asset) return ErrorResponse(ApiError::NotFound("Not Found"));
 
   const char* env = std::getenv("STATIC_ROOT");
-  const auto root = fs::weakly_canonical(fs::absolute(env ? env : "../frontend/dist"));
+  const auto root =
+      fs::weakly_canonical(fs::absolute(env ? env : "../frontend/dist"));
   auto file = root;
   const auto resource = index ? fs::path("index.html") : relative;
   for (const auto& part : resource) {
     file /= part;
-    if (fs::is_symlink(file)) return ErrorResponse(ApiError::NotFound("Not Found"));
+    if (fs::is_symlink(file))
+      return ErrorResponse(ApiError::NotFound("Not Found"));
   }
   file = fs::weakly_canonical(file);
   if (!InsideRoot(file, root) || !fs::is_regular_file(file) ||
-      (!index && (MimeType(file) == "application/octet-stream" ||
-                  file.extension() == ".html" || file.extension() == ".json"))) {
+      (!index &&
+       (MimeType(file) == "application/octet-stream" ||
+        file.extension() == ".html" || file.extension() == ".json"))) {
     return ErrorResponse(ApiError::NotFound("Not Found"));
   }
   const auto size = fs::file_size(file);
-  if (size > kMaxStaticBytes) return ErrorResponse(ApiError::NotFound("Not Found"));
+  if (size > kMaxStaticBytes)
+    return ErrorResponse(ApiError::NotFound("Not Found"));
   std::ifstream input(file, std::ios::binary);
   if (!input) return ErrorResponse(ApiError::NotFound("Not Found"));
   std::string body(static_cast<std::size_t>(size), '\0');
@@ -113,8 +117,10 @@ bool JsonContentType(const http::request<http::string_body>& request) {
   if (request.count(http::field::content_type) != 1) return false;
   auto type = request[http::field::content_type];
   type = type.substr(0, type.find(';'));
-  while (!type.empty() && (type.front() == ' ' || type.front() == '\t')) type.remove_prefix(1);
-  while (!type.empty() && (type.back() == ' ' || type.back() == '\t')) type.remove_suffix(1);
+  while (!type.empty() && (type.front() == ' ' || type.front() == '\t'))
+    type.remove_prefix(1);
+  while (!type.empty() && (type.back() == ' ' || type.back() == '\t'))
+    type.remove_suffix(1);
   return beast::iequals(type, "application/json");
 }
 
@@ -123,15 +129,18 @@ bool ReadOnly() {
   return mode && std::string(mode) != "0";
 }
 
-HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) {
+HttpResponse Route(DbPool& db,
+                   const http::request<http::string_body>& request) {
   const std::string target(request.target());
   if (target.empty() || target.front() != '/' ||
-      target.size() > validation::kMaxTargetBytes || target.find('#') != std::string::npos) {
+      target.size() > validation::kMaxTargetBytes ||
+      target.find('#') != std::string::npos) {
     return Invalid("path", "Некорректный или слишком длинный путь");
   }
   const auto qpos = target.find('?');
   std::string path = target.substr(0, qpos);
-  const std::string query = qpos == std::string::npos ? "" : target.substr(qpos + 1);
+  const std::string query =
+      qpos == std::string::npos ? "" : target.substr(qpos + 1);
   if (path.find("//") != std::string::npos ||
       path.find_first_of("%\\") != std::string::npos ||
       path.find("/.") != std::string::npos) {
@@ -140,15 +149,17 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
   const bool api = path == "/api" || path.compare(0, 5, "/api/") == 0;
   if (api) path = path.substr(4);
   const auto method = request.method();
-  const bool write = method == http::verb::post || method == http::verb::delete_;
+  const bool write =
+      method == http::verb::post || method == http::verb::delete_;
   if (method != http::verb::get && !write) {
     return ErrorResponse(ApiError::NotFound("Not Found"));
   }
   const auto hosts = request.count(http::field::host);
   if (hosts > 1 || (request.version() == 11 && hosts == 0) ||
       (hosts && request[http::field::host].empty()) ||
-      request.count("X-HTTP-Method-Override") || request.count("X-Method-Override") ||
-      request.count("X-Original-URL") || request.count("X-Rewrite-URL") ||
+      request.count("X-HTTP-Method-Override") ||
+      request.count("X-Method-Override") || request.count("X-Original-URL") ||
+      request.count("X-Rewrite-URL") ||
       request.count(http::field::content_length) > 1 ||
       (request.count(http::field::content_length) &&
        request.count(http::field::transfer_encoding))) {
@@ -166,13 +177,17 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
     return ErrorResponse({429, "rate_limited", "Слишком много запросов", {}});
   }
   const bool product_list = path == "/products" && method == http::verb::get;
+  const bool journal = method == http::verb::get &&
+                       (path == "/operations" || path == "/operations/export");
   const bool known_path = path == "/products" || path == "/operations" ||
-      path == "/statuses" || path.compare(0, 10, "/products/") == 0;
-  if ((api || known_path) && !product_list && !query.empty()) {
+                          path == "/statuses" ||
+                          path.compare(0, 10, "/products/") == 0;
+  if ((api || known_path) && !product_list && !journal && !query.empty()) {
     return Invalid("query", "Параметры не поддерживаются");
   }
   if (method == http::verb::post) {
-    if (!JsonContentType(request)) return Invalid("body", "Content-Type должен быть application/json");
+    if (!JsonContentType(request))
+      return Invalid("body", "Content-Type должен быть application/json");
     if (request.count(http::field::content_encoding) > 1 ||
         (request.count(http::field::content_encoding) == 1 &&
          !beast::iequals(request[http::field::content_encoding], "identity"))) {
@@ -181,14 +196,18 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
   } else if (!request.body().empty()) {
     return Invalid("body", "Тело запроса не поддерживается");
   }
-  if (path == "/statuses" && method == http::verb::get) return HandleGetStatuses();
-  if (path == "/operations" && method == http::verb::get) return HandleListOperations(db);
+  if (path == "/statuses" && method == http::verb::get)
+    return HandleGetStatuses();
+  if (journal)
+    return HandleListOperations(db, query, path == "/operations/export");
   if (path == "/products") {
-    if (method == http::verb::post) return HandleCreateProduct(db, request.body());
+    if (method == http::verb::post)
+      return HandleCreateProduct(db, request.body());
     if (product_list) {
       validation::ProductQuery params;
       const auto checked = validation::ValidateProductQuery(query, params);
-      if (!checked.ok()) return ErrorResponse(ApiError::ValidationError(checked.errors));
+      if (!checked.ok())
+        return ErrorResponse(ApiError::ValidationError(checked.errors));
       return HandleListProducts(db, params.search, params.sort);
     }
   }
@@ -200,21 +219,23 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
     if (slash == std::string::npos) {
       if (method == http::verb::get) return HandleGetProduct(db, *id);
       if (method == http::verb::delete_) return HandleDeleteProduct(db, *id);
-    } else if (tail.substr(slash) == "/operations" && method == http::verb::post) {
+    } else if (tail.substr(slash) == "/operations" &&
+               method == http::verb::post) {
       return HandleCreateOperation(db, *id, request.body());
     }
   }
   if (!api && !known_path && method == http::verb::get) return StaticFile(path);
   return ErrorResponse(ApiError::NotFound("Not Found"));
 }
-}  
+}  // namespace
 
 Server::Server(const std::string& address, unsigned short port, DbPool& db)
     : db_(db), address_(address), port_(port) {}
 
 void Server::Run() {
   net::io_context accept_context;
-  tcp::acceptor acceptor(accept_context, {net::ip::make_address(address_), port_});
+  tcp::acceptor acceptor(accept_context,
+                         {net::ip::make_address(address_), port_});
   std::mutex mutex;
   std::condition_variable available;
   std::size_t pending = 0;
@@ -239,7 +260,8 @@ void Server::Run() {
       std::lock_guard<std::mutex> lock(mutex);
       ++pending;
     }
-    net::post(workers, [this, context, socket = std::move(socket), deadline, &mutex, &available, &pending]() mutable {
+    net::post(workers, [this, context, socket = std::move(socket), deadline,
+                        &mutex, &available, &pending]() mutable {
       try {
         HandleSession(socket, deadline);
       } catch (...) {
@@ -254,9 +276,11 @@ void Server::Run() {
   }
 }
 
-void Server::HandleSession(tcp::socket& socket, std::chrono::steady_clock::time_point deadline) {
+void Server::HandleSession(tcp::socket& socket,
+                           std::chrono::steady_clock::time_point deadline) {
   if (std::chrono::steady_clock::now() >= deadline) return;
-  auto& context = static_cast<net::io_context&>(socket.get_executor().context());
+  auto& context =
+      static_cast<net::io_context&>(socket.get_executor().context());
   beast::tcp_stream stream(std::move(socket));
   boost::system::error_code ec;
   beast::flat_buffer buffer(validation::kMaxBodyBytes + kHeaderLimit);
@@ -264,17 +288,20 @@ void Server::HandleSession(tcp::socket& socket, std::chrono::steady_clock::time_
   parser.body_limit(validation::kMaxBodyBytes);
   parser.header_limit(kHeaderLimit);
   stream.expires_at(deadline);
-  http::async_read(stream, buffer, parser,
+  http::async_read(
+      stream, buffer, parser,
       [&](boost::system::error_code error, std::size_t) { ec = error; });
   context.run();
   context.restart();
   if (ec == http::error::end_of_stream || ec == beast::error::timeout ||
-      ec == net::error::operation_aborted) return;
+      ec == net::error::operation_aborted)
+    return;
   HttpResponse response;
   unsigned version = 11;
   try {
     if (ec) {
-      response = Invalid("body", "Некорректный HTTP-запрос или превышен лимит размера");
+      response = Invalid("body",
+                         "Некорректный HTTP-запрос или превышен лимит размера");
     } else {
       auto request = parser.release();
       version = request.version();
@@ -289,11 +316,15 @@ void Server::HandleSession(tcp::socket& socket, std::chrono::steady_clock::time_
   result.set("X-Frame-Options", "DENY");
   result.set("Referrer-Policy", "no-referrer");
   result.set("Cross-Origin-Resource-Policy", "same-origin");
-  result.set("Content-Security-Policy",
-             "default-src 'self'; object-src 'none'; base-uri 'none'; "
-             "frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; "
-             "style-src 'self' 'unsafe-inline'");
+  result.set(
+      "Content-Security-Policy",
+      "default-src 'self'; object-src 'none'; base-uri 'none'; "
+      "frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; "
+      "style-src 'self' 'unsafe-inline'");
   if (response.status_code == 429) result.set("Retry-After", "1");
+  if (response.content_type == "text/csv; charset=utf-8") {
+    result.set("Content-Disposition", "attachment; filename=operations.csv");
+  }
   result.set(http::field::content_type, response.content_type);
   result.set("X-Content-Type-Options", "nosniff");
   result.set(http::field::cache_control, "no-store");
@@ -301,7 +332,9 @@ void Server::HandleSession(tcp::socket& socket, std::chrono::steady_clock::time_
   result.body() = std::move(response.body);
   if (response.status_code != 204) result.prepare_payload();
   stream.expires_after(kWriteTimeout);
-  http::async_write(stream, result, [&](boost::system::error_code error, std::size_t) { ec = error; });
+  http::async_write(
+      stream, result,
+      [&](boost::system::error_code error, std::size_t) { ec = error; });
   context.run();
   stream.socket().shutdown(tcp::socket::shutdown_send, ec);
 }

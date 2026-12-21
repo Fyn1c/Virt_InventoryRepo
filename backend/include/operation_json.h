@@ -1,9 +1,9 @@
 #pragma once
 
-#include <string>
-
 #include <libpq-fe.h>
+
 #include <nlohmann/json.hpp>
+#include <string>
 
 #include "db_mapping.h"
 
@@ -22,11 +22,24 @@ inline nlohmann::json OperationJson(PGresult* result, int row = 0) {
   if (!PQgetisnull(result, row, 4)) {
     quantity = std::stoi(PQgetvalue(result, row, 4));
   }
-  return {{"id", std::stoll(PQgetvalue(result, row, 0))},
-          {"productId", std::stoi(PQgetvalue(result, row, 1))},
-          {"productName", name}, {"name", name},
-          {"type", db_mapping::TypeFromDb(PQgetvalue(result, row, 3))},
-          {"quantity", quantity}, {"createdAt", date}, {"date", date},
-          {"resultStatus", to}, {"previousStatus", from}, {"fromStatus", from},
-          {"toStatus", to}, {"targetStatus", to}, {"status", to}, {"statusId", to}};
+  json operation = {
+      {"id", std::stoll(PQgetvalue(result, row, 0))},
+      {"productId", std::stoi(PQgetvalue(result, row, 1))},
+      {"productName", name},
+      {"name", name},
+      {"type", db_mapping::TypeFromDb(PQgetvalue(result, row, 3))},
+      {"quantity", quantity},
+      {"createdAt", date},
+      {"date", date},
+      {"resultStatus", to},
+      {"previousStatus", from},
+      {"fromStatus", from},
+      {"toStatus", to},
+      {"targetStatus", to},
+      {"status", to},
+      {"statusId", to}};
+  if (PQnfields(result) > 8 && !PQgetisnull(result, row, 8)) {
+    operation["comment"] = PQgetvalue(result, row, 8);
+  }
+  return operation;
 }

@@ -70,6 +70,7 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
     "operationCreate": {
       "type": "object",
       "properties": {
+        "comment": {"type": "string", "minLength": 1, "maxLength": 500},
         "type": {
           "type": "string",
           "enum": [
@@ -132,6 +133,7 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
     "operation": {
       "type": "object",
       "properties": {
+        "comment": {"type": "string", "minLength": 1, "maxLength": 500},
         "id": {
           "$ref": "#/definitions/safeId"
         },
@@ -340,6 +342,7 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
             "validation_error",
             "not_found",
             "insufficient_stock",
+            "comments_unavailable",
             "forbidden",
             "rate_limited",
             "internal_error"
