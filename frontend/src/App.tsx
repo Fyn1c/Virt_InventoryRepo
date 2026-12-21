@@ -13,6 +13,7 @@ import {
   createEntrance,
   createProduct,
   createWriteDown,
+  deleteProduct
 } from "./Api";
 
 type Page = "register" | "journal";
@@ -385,14 +386,18 @@ export function App() {
               onProductClick={setSelectedProductId}
             />
           ) : (
-            <Jornal data={filteredJornal} goods={allGoods} />
+            <Jornal
+                key={search}
+                data={filteredJornal}
+                goods={allGoods}
+            />
           )}
         </section>
       </div>
 
       <WriteDowns
         isOpen={activeModal === "write_downs"}
-        goods={goods}
+        goods={allGoods}
         onClose={() => setActiveModal("none")}
         onSubmit={async (productId, quantity) => {
           await createWriteDown(productId, quantity);
@@ -402,7 +407,7 @@ export function App() {
 
       <Entrance
         isOpen={activeModal === "entrance"}
-        goods={goods}
+        goods={allGoods}
         onClose={() => setActiveModal("none")}
         onSubmit={async (data) => {
           let id = data.productId;
@@ -423,7 +428,7 @@ export function App() {
 
       <Moving
         isOpen={activeModal === "moving"}
-        goods={goods}
+        goods={allGoods}
         onClose={() => setActiveModal("none")}
         onSubmit={async (productId, quantity, status) => {
           await createMoving(productId, quantity, status);
@@ -433,6 +438,10 @@ export function App() {
       <ProductCard
         productId={selectedProductId}
         onClose={() => setSelectedProductId(null)}
+        onDelete={async (id) => {
+        await deleteProduct(id);
+        await handleRefresh();
+        }}
       />
     </div>
   );
