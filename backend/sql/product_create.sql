@@ -1,7 +1,7 @@
 INSERT INTO
     test_products (name, status)
 VALUES
-    ($ 1, $ 2) RETURNING id,
+    ($1, $2) RETURNING id,
     name,
     status,
     to_char(

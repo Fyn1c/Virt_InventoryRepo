@@ -21,17 +21,17 @@ FROM
     LEFT JOIN test_operations o ON o.product_id = p.id
 WHERE
     (
-        $ 1 = ''
-        OR strpos(lower(p.name), lower($ 1)) > 0
+        $1 = ''
+        OR strpos(lower(p.name), lower($1)) > 0
     )
 GROUP BY
     p.id
 ORDER BY
     CASE
-        WHEN $ 2 = 'name' THEN p.name
+        WHEN $2 = 'name' THEN p.name
     END,
     CASE
-        WHEN $ 2 = 'stock' THEN COALESCE(
+        WHEN $2 = 'stock' THEN COALESCE(
             SUM(
                 CASE
                     WHEN o.type = 'in' THEN o.quantity

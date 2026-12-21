@@ -20,6 +20,6 @@ FROM
     test_products p
     LEFT JOIN test_operations o ON o.product_id = p.id
 WHERE
-    p.id = $ 1
+    p.id = $1
 GROUP BY
     p.id

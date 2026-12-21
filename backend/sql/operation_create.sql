@@ -1,7 +1,7 @@
 INSERT INTO
     test_operations(product_id, type, quantity, from_status, to_status)
 VALUES
-    ($ 1, $ 2, $ 3, NULLIF($ 4, ''), NULLIF($ 5, '')) RETURNING id,
+    ($1, $2, $3, NULLIF($4, ''), NULLIF($5, '')) RETURNING id,
     product_id,
 (
         SELECT
@@ -9,7 +9,7 @@ VALUES
         FROM
             test_products
         WHERE
-            id = $ 1
+            id = $1
     ),
     type,
     quantity,

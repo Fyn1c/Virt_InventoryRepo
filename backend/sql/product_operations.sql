@@ -7,7 +7,7 @@ SELECT
         FROM
             test_products
         WHERE
-            id = $ 1
+            id = $1
     ),
     type,
     quantity,
@@ -20,7 +20,7 @@ SELECT
 FROM
     test_operations
 WHERE
-    product_id = $ 1
+    product_id = $1
 ORDER BY
     created_at DESC,
     id DESC

@@ -12,4 +12,4 @@ SELECT
 FROM
     test_operations o
 WHERE
-    o.product_id = $ 1
+    o.product_id = $1
