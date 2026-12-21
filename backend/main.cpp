@@ -11,7 +11,6 @@ int main() {
     Server server(config.host, config.port, db);
     server.Run();
   } catch (const std::exception&) {
-    // Do not log connection strings, credentials or user-controlled text.
     std::cerr << "Fatal: backend startup or server error\n";
     return 1;
   }

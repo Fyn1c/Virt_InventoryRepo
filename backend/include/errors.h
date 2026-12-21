@@ -22,5 +22,4 @@ struct ApiError {
 };
 
 HttpResponse ErrorResponse(const ApiError& error);
-HttpResponse JsonResponse(int status, const nlohmann::json& body,
-                          validation::ResponseContract contract);
+HttpResponse JsonResponse(int status, const nlohmann::json& body, validation::ResponseContract contract);

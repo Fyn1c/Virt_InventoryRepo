@@ -51,4 +51,4 @@ inline std::string TypeFromDb(const std::string& type) {
   throw std::runtime_error("Unknown database operation type");
 }
 
-}  // namespace db_mapping
+}  

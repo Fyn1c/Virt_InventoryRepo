@@ -11,7 +11,7 @@ struct Config {
   std::string db_port = "5432";
   std::string db_name = "postgres";
   std::string db_user = "postgres";
-  std::string db_password = "admin";
+  std::string db_password;
 
   static Config FromEnv() {
     Config config;
@@ -29,10 +29,12 @@ struct Config {
     if (const char* v = std::getenv("DB_NAME")) config.db_name = v;
     if (const char* v = std::getenv("DB_USER")) config.db_user = v;
     if (const char* v = std::getenv("DB_PASSWORD")) config.db_password = v;
+    if (config.db_password.empty()) {
+      throw std::runtime_error("DB_PASSWORD is required");
+    }
     return config;
   }
 
-  // libpq conninfo uses single quotes and backslash escaping.
   static std::string Quote(const std::string& value) {
     std::string result = "'";
     for (char c : value) {

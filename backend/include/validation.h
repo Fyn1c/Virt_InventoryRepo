@@ -46,7 +46,6 @@ enum class ResponseContract {
   Statuses, Error
 };
 
-// Invalid JSON, duplicate keys, excessive nesting and size are rejected.
 std::optional<nlohmann::json> ParseBody(const std::string& raw);
 std::string NormalizeName(const std::string& name);
 Result ValidateProductCreate(const nlohmann::json& body);
@@ -58,4 +57,4 @@ std::optional<int> ParseId(const std::string& raw);
 Result ValidateResponse(const nlohmann::json& body, ResponseContract contract);
 std::string CheckedDump(const nlohmann::json& body, ResponseContract contract);
 
-}  // namespace validation
+} 

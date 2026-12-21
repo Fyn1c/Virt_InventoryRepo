@@ -1,5 +1,6 @@
 #include "server.h"
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdlib>
 #include <filesystem>
@@ -16,6 +17,7 @@
 
 #include "errors.h"
 #include "product_routes.h"
+#include "request_budget.h"
 #include "validation.h"
 
 namespace beast = boost::beast;
@@ -38,7 +40,6 @@ HttpResponse InternalError() {
   try {
     return ErrorResponse(ApiError::Internal());
   } catch (...) {
-    // Last-resort constant, also covered by the response schema tests.
     return {500, "application/json; charset=utf-8",
             R"({"code":"internal_error","message":"Internal server error"})"};
   }
@@ -79,16 +80,23 @@ HttpResponse StaticFile(const std::string& path) {
       return Invalid("path", "Некорректный путь");
     }
   }
+  const bool index = *decoded == "/" || *decoded == "/index.html";
+  const bool asset = decoded->compare(0, 8, "/assets/") == 0 || *decoded == "/favicon.ico" || *decoded == "/vite.svg";
+  if (!index && !asset) return ErrorResponse(ApiError::NotFound("Not Found"));
+
   const char* env = std::getenv("STATIC_ROOT");
   const auto root = fs::weakly_canonical(fs::absolute(env ? env : "../frontend/dist"));
-  auto file = fs::weakly_canonical(root / relative);
-  if (!InsideRoot(file, root)) return ErrorResponse(ApiError::NotFound("Not Found"));
-  if (!fs::is_regular_file(file)) {
-    if (file.has_extension()) return ErrorResponse(ApiError::NotFound("Not Found"));
-    file = fs::weakly_canonical(root / "index.html");
-    if (!InsideRoot(file, root) || !fs::is_regular_file(file)) {
-      return ErrorResponse(ApiError::NotFound("Not Found"));
-    }
+  auto file = root;
+  const auto resource = index ? fs::path("index.html") : relative;
+  for (const auto& part : resource) {
+    file /= part;
+    if (fs::is_symlink(file)) return ErrorResponse(ApiError::NotFound("Not Found"));
+  }
+  file = fs::weakly_canonical(file);
+  if (!InsideRoot(file, root) || !fs::is_regular_file(file) ||
+      (!index && (MimeType(file) == "application/octet-stream" ||
+                  file.extension() == ".html" || file.extension() == ".json"))) {
+    return ErrorResponse(ApiError::NotFound("Not Found"));
   }
   const auto size = fs::file_size(file);
   if (size > kMaxStaticBytes) return ErrorResponse(ApiError::NotFound("Not Found"));
@@ -110,6 +118,11 @@ bool JsonContentType(const http::request<http::string_body>& request) {
   return beast::iequals(type, "application/json");
 }
 
+bool ReadOnly() {
+  const char* mode = std::getenv("INVENTORY_READ_ONLY");
+  return mode && std::string(mode) != "0";
+}
+
 HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) {
   const std::string target(request.target());
   if (target.empty() || target.front() != '/' ||
@@ -119,9 +132,39 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
   const auto qpos = target.find('?');
   std::string path = target.substr(0, qpos);
   const std::string query = qpos == std::string::npos ? "" : target.substr(qpos + 1);
+  if (path.find("//") != std::string::npos ||
+      path.find_first_of("%\\") != std::string::npos ||
+      path.find("/.") != std::string::npos) {
+    return Invalid("path", "Некорректный путь");
+  }
   const bool api = path == "/api" || path.compare(0, 5, "/api/") == 0;
   if (api) path = path.substr(4);
   const auto method = request.method();
+  const bool write = method == http::verb::post || method == http::verb::delete_;
+  if (method != http::verb::get && !write) {
+    return ErrorResponse(ApiError::NotFound("Not Found"));
+  }
+  const auto hosts = request.count(http::field::host);
+  if (hosts > 1 || (request.version() == 11 && hosts == 0) ||
+      (hosts && request[http::field::host].empty()) ||
+      request.count("X-HTTP-Method-Override") || request.count("X-Method-Override") ||
+      request.count("X-Original-URL") || request.count("X-Rewrite-URL") ||
+      request.count(http::field::content_length) > 1 ||
+      (request.count(http::field::content_length) &&
+       request.count(http::field::transfer_encoding))) {
+    return Invalid("headers", "Некорректные заголовки");
+  }
+  if (write && (ReadOnly() || request.count("Sec-Fetch-Site") > 1 ||
+                (request.count("Sec-Fetch-Site") &&
+                 !beast::iequals(request["Sec-Fetch-Site"], "same-origin")) ||
+                request["Origin"] == "null")) {
+    return ErrorResponse({403, "forbidden", "Запись запрещена", {}});
+  }
+  static RequestBudget reads(150);
+  static RequestBudget writes(60);
+  if (!(write ? writes : reads).Take()) {
+    return ErrorResponse({429, "rate_limited", "Слишком много запросов", {}});
+  }
   const bool product_list = path == "/products" && method == http::verb::get;
   const bool known_path = path == "/products" || path == "/operations" ||
       path == "/statuses" || path.compare(0, 10, "/products/") == 0;
@@ -164,7 +207,7 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
   if (!api && !known_path && method == http::verb::get) return StaticFile(path);
   return ErrorResponse(ApiError::NotFound("Not Found"));
 }
-}  // namespace
+}  
 
 Server::Server(const std::string& address, unsigned short port, DbPool& db)
     : db_(db), address_(address), port_(port) {}
@@ -182,7 +225,7 @@ void Server::Run() {
       std::unique_lock<std::mutex> lock(mutex);
       available.wait(lock, [&] { return pending < kMaxPending; });
     }
-    // Each worker runs its own I/O context so Beast deadlines work with async I/O.
+
     auto context = std::make_shared<net::io_context>();
     tcp::socket socket(*context);
     boost::system::error_code ec;
@@ -196,8 +239,7 @@ void Server::Run() {
       std::lock_guard<std::mutex> lock(mutex);
       ++pending;
     }
-    net::post(workers, [this, context, socket = std::move(socket), deadline,
-                        &mutex, &available, &pending]() mutable {
+    net::post(workers, [this, context, socket = std::move(socket), deadline, &mutex, &available, &pending]() mutable {
       try {
         HandleSession(socket, deadline);
       } catch (...) {
@@ -212,8 +254,7 @@ void Server::Run() {
   }
 }
 
-void Server::HandleSession(tcp::socket& socket,
-                           std::chrono::steady_clock::time_point deadline) {
+void Server::HandleSession(tcp::socket& socket, std::chrono::steady_clock::time_point deadline) {
   if (std::chrono::steady_clock::now() >= deadline) return;
   auto& context = static_cast<net::io_context&>(socket.get_executor().context());
   beast::tcp_stream stream(std::move(socket));
@@ -245,7 +286,14 @@ void Server::HandleSession(tcp::socket& socket,
   }
   http::response<http::string_body> result{
       static_cast<http::status>(response.status_code), version};
-  result.set(http::field::server, "Warehouse-Backend");
+  result.set("X-Frame-Options", "DENY");
+  result.set("Referrer-Policy", "no-referrer");
+  result.set("Cross-Origin-Resource-Policy", "same-origin");
+  result.set("Content-Security-Policy",
+             "default-src 'self'; object-src 'none'; base-uri 'none'; "
+             "frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; "
+             "style-src 'self' 'unsafe-inline'");
+  if (response.status_code == 429) result.set("Retry-After", "1");
   result.set(http::field::content_type, response.content_type);
   result.set("X-Content-Type-Options", "nosniff");
   result.set(http::field::cache_control, "no-store");
@@ -253,8 +301,7 @@ void Server::HandleSession(tcp::socket& socket,
   result.body() = std::move(response.body);
   if (response.status_code != 204) result.prepare_payload();
   stream.expires_after(kWriteTimeout);
-  http::async_write(stream, result,
-      [&](boost::system::error_code error, std::size_t) { ec = error; });
+  http::async_write(stream, result, [&](boost::system::error_code error, std::size_t) { ec = error; });
   context.run();
   stream.socket().shutdown(tcp::socket::shutdown_send, ec);
 }

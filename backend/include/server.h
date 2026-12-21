@@ -13,8 +13,7 @@ class Server {
   void Run();
 
  private:
-  void HandleSession(boost::asio::ip::tcp::socket& socket,
-                     std::chrono::steady_clock::time_point deadline);
+  void HandleSession(boost::asio::ip::tcp::socket& socket, std::chrono::steady_clock::time_point deadline);
   DbPool& db_;
   std::string address_;
   unsigned short port_;

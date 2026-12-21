@@ -10,8 +10,6 @@ namespace validation {
 namespace {
 using nlohmann::json;
 
-// Count Unicode code points and reject invalid UTF-8 and control characters.
-// This also protects libpq, which accepts NUL-terminated text parameters.
 bool InspectText(const std::string& text, std::size_t& length, bool& nonblank) {
   length = 0;
   nonblank = false;
@@ -67,7 +65,6 @@ bool MatchesType(const json& value, const json& type) {
   if (type == "object") return value.is_object();
   if (type == "array") return value.is_array();
   if (type == "string") return value.is_string();
-  // Deliberately stricter than Draft 7: reject 1.0 and 1e0 for integer fields.
   if (type == "integer") return value.is_number_integer();
   if (type == "null") return value.is_null();
   throw std::logic_error("Unsupported schema type");
@@ -77,12 +74,9 @@ std::string Child(const std::string& path, const std::string& key) {
   return path == "body" ? key : path + "." + key;
 }
 
-// Small validator for the fixed, trusted Draft 7 schemas in json_schemas.h.
-// It intentionally supports only the keywords used by this project.
-// Unknown keywords fail closed, not silently. Never load a client schema.
 void CheckSchema(const json& value, const json& schema, const std::string& path,
                  Result& result) {
-  if (!result.ok()) return;  // Bound error size even for large lists.
+  if (!result.ok()) return;  
   static const std::set<std::string> supported = {
       "$ref", "type", "enum", "minimum", "maximum", "minLength", "maxLength",
       "properties", "required", "additionalProperties", "items"};
@@ -113,7 +107,6 @@ void CheckSchema(const json& value, const json& schema, const std::string& path,
     if (!found) result.Add(path, "Недопустимое значение");
   }
   if (value.is_number_integer()) {
-    // All bounds are nonnegative and fit int64_t. Avoid signed/unsigned wrap.
     if (value.is_number_unsigned()) {
       const auto number = value.get<std::uint64_t>();
       if ((schema.contains("minimum") && number < schema.at("minimum").get<std::uint64_t>()) ||
@@ -150,8 +143,7 @@ void CheckSchema(const json& value, const json& schema, const std::string& path,
       if (properties.contains(it.key())) {
         CheckSchema(it.value(), properties.at(it.key()), Child(path, it.key()), result);
       } else if (schema.value("additionalProperties", true) == false) {
-        // Do not echo arbitrary attacker-controlled keys in error messages.
-        result.Add(path, "Неизвестное поле");
+      		result.Add(path, "Неизвестное поле");
       }
     }
   }
@@ -201,7 +193,6 @@ void Require(Result& result, bool condition, const std::string& field) {
   if (!condition) result.Add(field, "Несогласованные данные");
 }
 
-// Structural checks have already passed. Only business relationships remain.
 void CheckOperation(const json& op, Result& result) {
   Require(result, Nonblank(op.at("name").get<std::string>()), "name");
   Require(result, op.at("name") == op.at("productName"), "productName");
@@ -219,10 +210,8 @@ void CheckOperation(const json& op, Result& result) {
     if (op.at("type") == "income") {
       Require(result, op.at("fromStatus").is_null(), "fromStatus");
     } else {
-      // Older expense rows have no stored result. New expenses record 1 or 2.
       const auto& status = op.at("status");
-      Require(result, status.is_null() || status == 1 || status == 2,
-              "status");
+      Require(result, status.is_null() || status == 1 || status == 2,  "status");
       if (!status.is_null()) {
         Require(result, !op.at("fromStatus").is_null(), "fromStatus");
       }
@@ -252,7 +241,7 @@ int Hex(char c) {
   return -1;
 }
 
-}  // namespace
+}  
 
 void Result::Add(const std::string& field, const std::string& message) {
   if (errors.size() < 16) errors.push_back({field, message});
@@ -446,4 +435,4 @@ std::string CheckedDump(const json& body, ResponseContract contract) {
   return body.dump();
 }
 
-}  // namespace validation
+}  

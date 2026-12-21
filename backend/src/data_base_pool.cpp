@@ -4,7 +4,6 @@
 #include <stdexcept>
 
 namespace {
-// Return the connection on every exit path, including exceptions.
 struct ConnectionGuard {
   DbPool* pool;
   PGconn* conn;
@@ -12,7 +11,7 @@ struct ConnectionGuard {
 };
 
 void IgnoreNotice(void*, const char*) {}
-}  // namespace
+}  
 
 DbPool::DbPool(const std::string& conn_str, std::size_t pool_size) {
   if (pool_size == 0) throw std::invalid_argument("Empty DB pool");
@@ -67,8 +66,7 @@ PgResult DbPool::ExecParams(const std::string& sql,
   return ExecParamsTx(conn, sql, params);
 }
 
-PgResult DbPool::ExecParamsTx(PGconn* conn, const std::string& sql,
-                              const std::vector<std::string>& params) {
+PgResult DbPool::ExecParamsTx(PGconn* conn, const std::string& sql, const std::vector<std::string>& params) {
   std::vector<const char*> values;
   values.reserve(params.size());
   for (const auto& param : params) {
@@ -77,8 +75,7 @@ PgResult DbPool::ExecParamsTx(PGconn* conn, const std::string& sql,
     }
     values.push_back(param.c_str());
   }
-  return PgResult(PQexecParams(conn, sql.c_str(), static_cast<int>(values.size()),
-                               nullptr, values.data(), nullptr, nullptr, 0));
+  return PgResult(PQexecParams(conn, sql.c_str(), static_cast<int>(values.size()), nullptr, values.data(), nullptr, nullptr, 0));
 }
 
 bool DbPool::ExecTransaction(const std::function<void(PGconn*)>& fn) {
@@ -94,7 +91,6 @@ bool DbPool::ExecTransaction(const std::function<void(PGconn*)>& fn) {
     execute("COMMIT");
     return true;
   } catch (...) {
-    // Roll back before returning the connection to the pool.
     PgResult rollback(PQexec(conn, "ROLLBACK"));
     if (!rollback.is_command_ok()) std::cerr << "ROLLBACK failed\n";
     throw;
