@@ -312,7 +312,7 @@ int Hex(char c) {
     return -1;
 }
 
-}  
+}  // namespace
 
 void Result::Add(const std::string& field, const std::string& message) {
     if (errors.size() < 16) {
@@ -394,9 +394,7 @@ OperationValidation ValidateOperationCreate(const json& body) {
     const bool move = out.request.type == OperationType::Move;
     if (body.contains("quantity")) {
         out.request.quantity = body.at("quantity").get<std::int64_t>();
-    } else if (move) {
-        out.request.quantity = 1;
-    } else {
+    } else if (!move) {
         out.result.Add("quantity", "Количество обязательно");
     }
     if (move) {
@@ -594,4 +592,4 @@ std::string CheckedDump(const json& body, ResponseContract contract) {
     return body.dump();
 }
 
-}
+}  
