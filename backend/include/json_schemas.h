@@ -386,4 +386,4 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
   }
 }
 )SCHEMA";
-} 
+}

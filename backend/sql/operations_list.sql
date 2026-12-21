@@ -6,3 +6,4 @@ WHERE ($1::integer = 0 OR o.product_id=$1)
   AND ($2::text='' OR o.type=$2)
 ORDER BY o.created_at DESC, o.id DESC
 LIMIT NULLIF($3::integer, 0)
+
