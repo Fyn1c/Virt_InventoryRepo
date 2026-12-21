@@ -20,10 +20,9 @@ json ProductJson(PGresult* result, int row, std::int64_t stock) {
           {"createdAt", PQgetvalue(result, row, 3)}, {"stock", stock},
           {"remains", stock}, {"actions", ""}, {"statusId", status}};
 }
-}  // namespace
+}  
 
-HttpResponse HandleListProducts(DbPool& db, const std::string& search,
-                                const std::string& sort) {
+HttpResponse HandleListProducts(DbPool& db, const std::string& search, const std::string& sort) {
   const auto checked = validation::ValidateSearch(search, sort);
   if (!checked.ok()) return ErrorResponse(ApiError::ValidationError(checked.errors));
   auto result = db.ExecParams(sql_queries::products_list, {search, sort});
@@ -72,7 +71,6 @@ HttpResponse HandleCreateProduct(DbPool& db, const std::string& raw_body) {
     if (!result.is_ok() || PQntuples(result.get()) != 1) {
       throw std::runtime_error("Product insert failed");
     }
-    // Validate and serialize before COMMIT so a bad response rolls back the write.
     response = JsonResponse(201, ProductJson(result.get(), 0, 0), ResponseContract::Product);
   });
   return response;

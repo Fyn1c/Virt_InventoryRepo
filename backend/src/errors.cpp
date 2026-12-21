@@ -24,8 +24,7 @@ ApiError ApiError::Internal() {
   return {500, "internal_error", "Внутренняя ошибка сервера", {}};
 }
 
-HttpResponse JsonResponse(int status, const nlohmann::json& body,
-                          validation::ResponseContract contract) {
+HttpResponse JsonResponse(int status, const nlohmann::json& body, validation::ResponseContract contract) {
   return {status, "application/json; charset=utf-8", validation::CheckedDump(body, contract)};
 }
 

@@ -42,7 +42,7 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
       if (!lock.is_ok()) throw std::runtime_error("Product lock failed");
       if (PQntuples(lock.get()) == 0) throw MissingProduct{};
       const std::string old_status = PQgetvalue(lock.get(), 0, 0);
-      db_mapping::StatusFromDb(old_status);  // Reject corrupted DB status.
+      db_mapping::StatusFromDb(old_status); 
       const auto stock = ComputeStock(conn, id);
       std::string type;
       std::string from;
@@ -51,7 +51,6 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
         case validation::OperationType::Income:
           if (request.quantity > validation::kMaxSafeInteger - stock) throw StockLimit{};
           type = "in";
-          // Restocking a fully issued product returns it to the warehouse.
           to = old_status;
           if (stock == 0 &&
               db_mapping::StatusFromDb(old_status) == db_mapping::ProductStatus::Given) {
@@ -63,8 +62,7 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
           type = "out";
           from = old_status;
           to = db_mapping::StatusToDb(
-              stock - request.quantity == 0 ? db_mapping::ProductStatus::Given
-                                            : db_mapping::ProductStatus::OnWarehouse);
+              stock - request.quantity == 0 ? db_mapping::ProductStatus::Given : db_mapping::ProductStatus::OnWarehouse);
           break;
         case validation::OperationType::Move:
           type = "move";
@@ -72,7 +70,6 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
           to = db_mapping::StatusToDb(*request.target_status);
           break;
       }
-      // Update the product and save the operation in the same transaction.
       if (to != old_status) {
         auto update = DbPool::ExecParamsTx(conn, sql_queries::product_status,
                                           {to, id});

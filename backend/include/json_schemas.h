@@ -1,7 +1,5 @@
 #pragma once
 
-// JSON Schema Draft 7. The existing Docker image copies only the executable.
-// Keep the schemas embedded; no runtime paths or build changes are needed.
 namespace validation {
 inline constexpr char kJsonSchemas[] = R"SCHEMA(
 {
@@ -342,6 +340,8 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
             "validation_error",
             "not_found",
             "insufficient_stock",
+            "forbidden",
+            "rate_limited",
             "internal_error"
           ]
         },
@@ -383,4 +383,4 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
   }
 }
 )SCHEMA";
-}  // namespace validation
+} 

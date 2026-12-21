@@ -39,8 +39,7 @@ class DbPool {
                       const std::vector<std::string>& params);
   void Release(PGconn* conn);
   bool ExecTransaction(const std::function<void(PGconn*)>& fn);
-  static PgResult ExecParamsTx(PGconn* conn, const std::string& sql,
-                                const std::vector<std::string>& params);
+  static PgResult ExecParamsTx(PGconn* conn, const std::string& sql, const std::vector<std::string>& params);
 
  private:
   PGconn* Acquire();
