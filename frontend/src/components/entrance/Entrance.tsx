@@ -27,6 +27,10 @@ export function Entrance({
 
   if (!isOpen) return null;
 
+  // Нормализация названий для сравнения
+  const normalizeName = (name: string) =>
+    name.trim().replace(/\s+/g, " ").toLocaleLowerCase("ru-RU");
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
@@ -40,6 +44,23 @@ export function Entrance({
     if (mode === "new" && !productName.trim()) {
       setError("Введите наименование товара");
       return;
+    }
+
+    // Проверка на существование товара
+    if (mode === "new") {
+      const normalizedName = normalizeName(productName);
+
+      const existingProduct = goods.find(
+        (product) =>
+          normalizeName(product.name) === normalizedName
+      );
+
+      if (existingProduct) {
+        setError(
+          `Товар «${existingProduct.name}» уже существует. Выберите его в списке существующих товаров.`
+        );
+        return;
+      }
     }
 
     if (
@@ -150,7 +171,11 @@ export function Entrance({
             {submitting ? "Отправка..." : "Приход"}
           </button>
 
-          <button type="button" className="btn-outline" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={onClose}
+          >
             Отмена
           </button>
         </div>

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { getProduct } from "../../Api";
 import type { Goods } from "../table_goots_register/TableGootsRegister";
@@ -11,18 +10,27 @@ type ProductData = Goods & {
 interface ProductCardProps {
   productId: number | null;
   onClose: () => void;
+  onDelete: (id: number) => Promise<void>;
 }
 
 export function ProductCard({
   productId,
   onClose,
+  onDelete,
 }: ProductCardProps) {
   const [product, setProduct] = useState<ProductData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
   useEffect(() => {
-    if (productId === null) return;
+    if (productId === null) {
+      setProduct(null);
+      return;
+    }
 
     let cancelled = false;
 
@@ -70,6 +78,25 @@ export function ProductCard({
     }
   };
 
+  const handleDelete = async () => {
+    if (!product) return;
+
+    try {
+      setDeleting(true);
+      setDeleteError("");
+
+      await onDelete(product.id);
+
+      setShowDeleteConfirm(false);
+      onClose();
+    } catch (e) {
+      console.error("Ошибка удаления товара:", e);
+      setDeleteError("Не удалось удалить товар. Попробуйте ещё раз.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
@@ -78,6 +105,7 @@ export function ProductCard({
       >
         <div className="product-card-header">
           <h2>Карточка товара</h2>
+
           <button type="button" onClick={onClose}>
             ✕
           </button>
@@ -122,9 +150,10 @@ export function ProductCard({
                             operation.createdAt
                           ).toLocaleString("ru-RU")}
                         </td>
+
                         <td>{operationName(operation.type)}</td>
                         <td>{operation.quantity}</td>
-                        <td>{operation.targetStatus || "—"}</td>
+                        <td>{operation.targetStatus ?? "—"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -135,10 +164,78 @@ export function ProductCard({
         )}
 
         <div className="modal-actions">
+          <button
+            type="button"
+            className="btn-danger"
+            disabled={!product || loading}
+            onClick={() => {
+              setDeleteError("");
+              setShowDeleteConfirm(true);
+            }}
+          >
+            Удалить товар
+          </button>
+
           <button type="button" onClick={onClose}>
             Закрыть
           </button>
         </div>
+
+        {/* Окно подтверждения удаления */}
+        {showDeleteConfirm && (
+          <div
+            className="delete-confirm-overlay"
+            onClick={(e) => {
+              e.stopPropagation();
+
+              if (!deleting) {
+                setShowDeleteConfirm(false);
+              }
+            }}
+          >
+            <div
+              className="modal delete-confirm-modal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3>Удалить товар?</h3>
+
+              <p>
+                Вы действительно хотите удалить товар
+                <strong> «{product?.name}»</strong>?
+              </p>
+
+              <p>
+                Это действие нельзя отменить.
+              </p>
+
+              {deleteError && (
+                <span className="form-error">
+                  {deleteError}
+                </span>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn-outline"
+                  disabled={deleting}
+                  onClick={() => setShowDeleteConfirm(false)}
+                >
+                  Отмена
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-danger"
+                  disabled={deleting}
+                  onClick={handleDelete}
+                >
+                  {deleting ? "Удаление..." : "Удалить"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
