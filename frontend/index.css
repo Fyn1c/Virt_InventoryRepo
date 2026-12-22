@@ -168,7 +168,12 @@ select:focus-visible {
 .stat b { display: block; font-size: 28px; font-weight: 800; }
 .stat span { font-size: 14px; color: var(--muted); }
 
-.hero-art svg { width: 100%; height: auto; display: block; }
+.hero-art img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
 
 /* ---------- панель с таблицей ---------- */
 .panel {

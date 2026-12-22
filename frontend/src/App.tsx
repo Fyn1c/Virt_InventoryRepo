@@ -1,3 +1,4 @@
+import warehouseImage from "./assets/warehouse.png";
 import { useState, useEffect } from "react";
 import { TableGootsRegister, type Goods } from "./components/table_goots_register/TableGootsRegister";
 import { Jornal, type Jornals } from "./components/jornal/Jornal";
@@ -338,7 +339,7 @@ export function App() {
 
         <section className="hero">
           <div>
-            <h1>Складской учёт без сложностей</h1>
+            <h1>Склад Виртика</h1>
             <p>Контроль остатков, движение товаров и журнал операций в одном сервисе.</p>
 
             <div className="actions">

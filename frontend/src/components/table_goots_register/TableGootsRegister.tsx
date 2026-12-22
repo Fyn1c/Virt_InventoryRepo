@@ -3,7 +3,7 @@ import React from "react";
 export type Goods = {
   id: number;
   name: string;
-  status: string;
+  status: string | number | null;
   remains: number;
   actions: string;
 };
@@ -11,6 +11,25 @@ export type Goods = {
 type Props = {
   data: Goods[];
   onProductClick: (id: number) => void;
+};
+
+const getStatusName = (status: string | number | null) => {
+  switch (String(status ?? "").trim().toLowerCase()) {
+    case "1":
+    case "на складе":
+      return "на складе";
+
+    case "2":
+    case "выдано":
+      return "выдано";
+
+    case "3":
+    case "в резерве":
+      return "в резерве";
+
+    default:
+      return status || "—";
+  }
 };
 
 export const TableGootsRegister: React.FC<Props> = ({
@@ -31,7 +50,7 @@ export const TableGootsRegister: React.FC<Props> = ({
       <tbody>
         {data.length === 0 ? (
           <tr>
-            <td colSpan={5} className="empty-row">
+            <td colSpan={4} className="empty-row">
               Товары не найдены
             </td>
           </tr>
@@ -51,15 +70,14 @@ export const TableGootsRegister: React.FC<Props> = ({
               </td>
 
               <td>
-                {item.status ? (
-                  <span className="badge">{item.status}</span>
-                ) : "—"}
+                <span className="badge">
+                  {getStatusName(item.status)}
+                </span>
               </td>
 
               <td className="num">
                 {item.remains ?? 0}
               </td>
-
             </tr>
           ))
         )}
