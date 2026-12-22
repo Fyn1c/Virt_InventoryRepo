@@ -6,27 +6,20 @@
 #include <mutex>
 #include <string>
 #include <vector>
+
 #include <libpq-fe.h>
 
 class PgResult {
  public:
   explicit PgResult(PGresult* result) : result_(result) {}
-  ~PgResult() { 
-    if (result_) {
-      PQclear(result_); 
-    }
-  }
+  ~PgResult() { if (result_) PQclear(result_); }
   PgResult(const PgResult&) = delete;
   PgResult& operator=(const PgResult&) = delete;
   PgResult(PgResult&& other) noexcept : result_(other.result_) {
     other.result_ = nullptr;
   }
-  PGresult* get() const { 
-    return result_; 
-  }
-  bool is_ok() const { 
-    return result_ && PQresultStatus(result_) == PGRES_TUPLES_OK; 
-  }
+  PGresult* get() const { return result_; }
+  bool is_ok() const { return result_ && PQresultStatus(result_) == PGRES_TUPLES_OK; }
   bool is_command_ok() const {
     return result_ && PQresultStatus(result_) == PGRES_COMMAND_OK;
   }
@@ -42,7 +35,8 @@ class DbPool {
   DbPool(const DbPool&) = delete;
   DbPool& operator=(const DbPool&) = delete;
 
-  PgResult ExecParams(const std::string& sql, const std::vector<std::string>& params);
+  PgResult ExecParams(const std::string& sql,
+                      const std::vector<std::string>& params);
   void Release(PGconn* conn);
   bool ExecTransaction(const std::function<void(PGconn*)>& fn);
   static PgResult ExecParamsTx(PGconn* conn, const std::string& sql, const std::vector<std::string>& params);

@@ -13,7 +13,10 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+
+#include "csv_parser.h"
 #include "errors.h"
+#include "import_routes.h"
 #include "product_routes.h"
 #include "request_budget.h"
 #include "validation.h"
@@ -43,7 +46,8 @@ HttpResponse InternalError() {
   }
 }
 
-bool InsideRoot(const std::filesystem::path& file, const std::filesystem::path& root) {
+bool InsideRoot(const std::filesystem::path& file,
+                const std::filesystem::path& root) {
   const auto relative = file.lexically_relative(root);
   return !relative.empty() && *relative.begin() != "..";
 }
@@ -65,7 +69,8 @@ std::string MimeType(const std::filesystem::path& file) {
 HttpResponse StaticFile(const std::string& path) {
   namespace fs = std::filesystem;
   const auto decoded = validation::DecodeUrl(path, false);
-  if (!decoded || decoded->empty() || decoded->front() != '/' || decoded->find('\\') != std::string::npos) {
+  if (!decoded || decoded->empty() || decoded->front() != '/' ||
+      decoded->find('\\') != std::string::npos) {
     return Invalid("path", "Некорректный путь");
   }
   const fs::path relative(decoded->substr(1));
@@ -77,11 +82,13 @@ HttpResponse StaticFile(const std::string& path) {
     }
   }
   const bool index = *decoded == "/" || *decoded == "/index.html";
-  const bool asset = decoded->compare(0, 8, "/assets/") == 0 || *decoded == "/favicon.ico" || *decoded == "/vite.svg";
+  const bool asset = decoded->compare(0, 8, "/assets/") == 0 ||
+                     *decoded == "/favicon.ico" || *decoded == "/vite.svg";
   if (!index && !asset) return ErrorResponse(ApiError::NotFound("Not Found"));
 
   const char* env = std::getenv("STATIC_ROOT");
-  const auto root = fs::weakly_canonical(fs::absolute(env ? env : "../frontend/dist"));
+  const auto root =
+      fs::weakly_canonical(fs::absolute(env ? env : "../frontend/dist"));
   auto file = root;
   const auto resource = index ? fs::path("index.html") : relative;
   for (const auto& part : resource) {
@@ -108,15 +115,67 @@ HttpResponse StaticFile(const std::string& path) {
   return {200, MimeType(file), std::move(body)};
 }
 
+beast::string_view TrimHeader(beast::string_view value) {
+  while (!value.empty() && (value.front() == ' ' || value.front() == '\t'))
+    value.remove_prefix(1);
+  while (!value.empty() && (value.back() == ' ' || value.back() == '\t'))
+    value.remove_suffix(1);
+  return value;
+}
+
 bool JsonContentType(const http::request<http::string_body>& request) {
   if (request.count(http::field::content_type) != 1) return false;
-  auto type = request[http::field::content_type];
-  type = type.substr(0, type.find(';'));
-  while (!type.empty() && (type.front() == ' ' || type.front() == '\t'))
-    type.remove_prefix(1);
-  while (!type.empty() && (type.back() == ' ' || type.back() == '\t'))
-    type.remove_suffix(1);
-  return beast::iequals(type, "application/json");
+  const auto type = request[http::field::content_type];
+  return beast::iequals(TrimHeader(type.substr(0, type.find(';'))),
+                        "application/json");
+}
+
+bool CsvContentType(const http::request<http::string_body>& request) {
+  if (request.count(http::field::content_type) != 1) return false;
+  const auto type = request[http::field::content_type];
+  const auto semicolon = type.find(';');
+  if (!beast::iequals(TrimHeader(type.substr(0, semicolon)), "text/csv"))
+    return false;
+  if (semicolon == beast::string_view::npos) return true;
+  const auto parameter = TrimHeader(type.substr(semicolon + 1));
+  const auto equal = parameter.find('=');
+  if (equal == beast::string_view::npos ||
+      !beast::iequals(TrimHeader(parameter.substr(0, equal)), "charset")) {
+    return false;
+  }
+  const auto charset = TrimHeader(parameter.substr(equal + 1));
+  return beast::iequals(charset, "utf-8") || beast::iequals(charset, "\"utf-8\"");
+}
+
+bool IsImportRequest(const http::request<http::string_body>& request) {
+  return request.method() == http::verb::post &&
+         (request.target() == "/products/import" ||
+          request.target() == "/api/products/import");
+}
+
+bool BrowserWriteForbidden(const http::request<http::string_body>& request) {
+  if (request.count("Sec-Fetch-Site") > 1 || request.count("Origin") > 1)
+    return true;
+  const bool fetch_metadata = request.count("Sec-Fetch-Site") != 0;
+  if (fetch_metadata && !beast::iequals(request["Sec-Fetch-Site"], "same-origin"))
+    return true;
+  if (!request.count("Origin")) return false;
+  const std::string host(request[http::field::host]);
+  const std::string origin(request["Origin"]);
+  if (host.empty()) return true;
+  for (const std::string scheme : {"http://", "https://"}) {
+    const std::string prefix = scheme + host;
+    if (origin == prefix) return false;
+    // Existing nginx forwards $host without the external port. Allow only a
+    // numeric port suffix and only with same-origin browser metadata.
+    if (fetch_metadata && origin.compare(0, prefix.size() + 1, prefix + ":") == 0) {
+      const std::string port = origin.substr(prefix.size() + 1);
+      if (!port.empty() && port.size() <= 5 &&
+          port.find_first_not_of("0123456789") == std::string::npos &&
+          std::stoi(port) > 0 && std::stoi(port) <= 65535) return false;
+    }
+  }
+  return true;
 }
 
 bool ReadOnly() {
@@ -124,7 +183,8 @@ bool ReadOnly() {
   return mode && std::string(mode) != "0";
 }
 
-HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) {
+HttpResponse Route(DbPool& db,
+                   const http::request<http::string_body>& request) {
   const std::string target(request.target());
   if (target.empty() || target.front() != '/' ||
       target.size() > validation::kMaxTargetBytes ||
@@ -133,7 +193,8 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
   }
   const auto qpos = target.find('?');
   std::string path = target.substr(0, qpos);
-  const std::string query = qpos == std::string::npos ? "" : target.substr(qpos + 1);
+  const std::string query =
+      qpos == std::string::npos ? "" : target.substr(qpos + 1);
   if (path.find("//") != std::string::npos ||
       path.find_first_of("%\\") != std::string::npos ||
       path.find("/.") != std::string::npos) {
@@ -142,7 +203,8 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
   const bool api = path == "/api" || path.compare(0, 5, "/api/") == 0;
   if (api) path = path.substr(4);
   const auto method = request.method();
-  const bool write = method == http::verb::post || method == http::verb::delete_;
+  const bool write =
+      method == http::verb::post || method == http::verb::delete_;
   if (method != http::verb::get && !write) {
     return ErrorResponse(ApiError::NotFound("Not Found"));
   }
@@ -157,10 +219,7 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
        request.count(http::field::transfer_encoding))) {
     return Invalid("headers", "Некорректные заголовки");
   }
-  if (write && (ReadOnly() || request.count("Sec-Fetch-Site") > 1 ||
-                (request.count("Sec-Fetch-Site") &&
-                 !beast::iequals(request["Sec-Fetch-Site"], "same-origin")) ||
-                request["Origin"] == "null")) {
+  if (write && (ReadOnly() || BrowserWriteForbidden(request))) {
     return ErrorResponse({403, "forbidden", "Запись запрещена", {}});
   }
   static RequestBudget reads(150);
@@ -169,14 +228,24 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
     return ErrorResponse({429, "rate_limited", "Слишком много запросов", {}});
   }
   const bool product_list = path == "/products" && method == http::verb::get;
-  const bool journal = method == http::verb::get && (path == "/operations" || path == "/operations/export");
-  const bool known_path = path == "/products" || path == "/operations" || path == "/statuses" || path.compare(0, 10, "/products/") == 0;
+  const bool journal = method == http::verb::get &&
+                       (path == "/operations" || path == "/operations/export");
+  const bool known_path = path == "/products" || path == "/operations" ||
+                          path == "/statuses" ||
+                          path.compare(0, 10, "/products/") == 0;
   if ((api || known_path) && !product_list && !journal && !query.empty()) {
     return Invalid("query", "Параметры не поддерживаются");
   }
+  const bool import = IsImportRequest(request);
+  if (path == "/products/import" && !import) {
+    if (method == http::verb::post) return Invalid("query", "Параметры не поддерживаются");
+    return ErrorResponse(ApiError::NotFound("Not Found"));
+  }
   if (method == http::verb::post) {
-    if (!JsonContentType(request))
-      return Invalid("body", "Content-Type должен быть application/json");
+    if (import ? !CsvContentType(request) : !JsonContentType(request)) {
+      return Invalid("body", import ? "Content-Type должен быть text/csv; charset=utf-8"
+                                    : "Content-Type должен быть application/json");
+    }
     if (request.count(http::field::content_encoding) > 1 ||
         (request.count(http::field::content_encoding) == 1 &&
          !beast::iequals(request[http::field::content_encoding], "identity"))) {
@@ -185,6 +254,7 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
   } else if (!request.body().empty()) {
     return Invalid("body", "Тело запроса не поддерживается");
   }
+  if (import) return HandleImportProducts(db, request.body());
   if (path == "/statuses" && method == http::verb::get)
     return HandleGetStatuses();
   if (journal)
@@ -216,14 +286,15 @@ HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) 
   if (!api && !known_path && method == http::verb::get) return StaticFile(path);
   return ErrorResponse(ApiError::NotFound("Not Found"));
 }
-}
+}  // namespace
 
 Server::Server(const std::string& address, unsigned short port, DbPool& db)
     : db_(db), address_(address), port_(port) {}
 
 void Server::Run() {
   net::io_context accept_context;
-  tcp::acceptor acceptor(accept_context, {net::ip::make_address(address_), port_});
+  tcp::acceptor acceptor(accept_context,
+                         {net::ip::make_address(address_), port_});
   std::mutex mutex;
   std::condition_variable available;
   std::size_t pending = 0;
@@ -248,7 +319,8 @@ void Server::Run() {
       std::lock_guard<std::mutex> lock(mutex);
       ++pending;
     }
-    net::post(workers, [this, context, socket = std::move(socket), deadline, &mutex, &available, &pending]() mutable {
+    net::post(workers, [this, context, socket = std::move(socket), deadline,
+                        &mutex, &available, &pending]() mutable {
       try {
         HandleSession(socket, deadline);
       } catch (...) {
@@ -263,26 +335,53 @@ void Server::Run() {
   }
 }
 
-void Server::HandleSession(tcp::socket& socket, std::chrono::steady_clock::time_point deadline) {
+void Server::HandleSession(tcp::socket& socket,
+                           std::chrono::steady_clock::time_point deadline) {
   if (std::chrono::steady_clock::now() >= deadline) return;
-  auto& context = static_cast<net::io_context&>(socket.get_executor().context());
+  auto& context =
+      static_cast<net::io_context&>(socket.get_executor().context());
   beast::tcp_stream stream(std::move(socket));
   boost::system::error_code ec;
-  beast::flat_buffer buffer(validation::kMaxBodyBytes + kHeaderLimit);
+  beast::flat_buffer buffer(csv::kMaxBytes + kHeaderLimit);
   http::request_parser<http::string_body> parser;
-  parser.body_limit(validation::kMaxBodyBytes);
+  // Parse only headers first. JSON keeps its old 64 KiB limit; only the
+  // exact CSV POST route can receive up to 1 MiB. No full-size allocation
+  // or reading the body of an oversized request is needed.
+  parser.body_limit(csv::kMaxBytes);
   parser.header_limit(kHeaderLimit);
   stream.expires_at(deadline);
-  http::async_read(stream, buffer, parser, [&](boost::system::error_code error, std::size_t) { ec = error; });
+  http::async_read_header(
+      stream, buffer, parser,
+      [&](boost::system::error_code error, std::size_t) { ec = error; });
   context.run();
   context.restart();
-  if (ec == http::error::end_of_stream || ec == beast::error::timeout || ec == net::error::operation_aborted)
+  bool invalid_header = false;
+  if (!ec) {
+    const auto limit = IsImportRequest(parser.get()) ? csv::kMaxBytes
+                                                     : validation::kMaxBodyBytes;
+    const auto length = parser.content_length();
+    invalid_header = (length && *length > limit) ||
+                     parser.get().count(http::field::expect) != 0;
+    if (!invalid_header && !parser.is_done()) {
+      parser.body_limit(limit);
+      // Same absolute deadline as header reading, including queued time.
+      stream.expires_at(deadline);
+      http::async_read(
+          stream, buffer, parser,
+          [&](boost::system::error_code error, std::size_t) { ec = error; });
+      context.run();
+      context.restart();
+    }
+  }
+  if (ec == http::error::end_of_stream || ec == beast::error::timeout ||
+      ec == net::error::operation_aborted)
     return;
   HttpResponse response;
   unsigned version = 11;
   try {
-    if (ec) {
-      response = Invalid("body", "Некорректный HTTP-запрос или превышен лимит размера");
+    if (ec || invalid_header) {
+      response = Invalid("body",
+                         "Некорректный HTTP-запрос или превышен лимит размера");
     } else {
       auto request = parser.release();
       version = request.version();
@@ -313,7 +412,9 @@ void Server::HandleSession(tcp::socket& socket, std::chrono::steady_clock::time_
   result.body() = std::move(response.body);
   if (response.status_code != 204) result.prepare_payload();
   stream.expires_after(kWriteTimeout);
-  http::async_write(stream, result, [&](boost::system::error_code error, std::size_t) { ec = error; });
+  http::async_write(
+      stream, result,
+      [&](boost::system::error_code error, std::size_t) { ec = error; });
   context.run();
   stream.socket().shutdown(tcp::socket::shutdown_send, ec);
 }

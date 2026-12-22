@@ -38,9 +38,7 @@ struct Config {
   static std::string Quote(const std::string& value) {
     std::string result = "'";
     for (char c : value) {
-      if (c == '\'' || c == '\\') {
-        result += '\\';
-      }
+      if (c == '\'' || c == '\\') result += '\\';
       result += c;
     }
     return result + "'";

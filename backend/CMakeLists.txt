@@ -15,6 +15,9 @@ add_executable(backend-service
     src/errors.cpp
     src/validation.cpp
     src/product_routes.cpp
+    src/csv_parser.cpp
+    src/inventory_write.cpp
+    src/import_routes.cpp
     src/operations_routes.cpp
     src/server.cpp
 )
@@ -37,6 +40,9 @@ if(BUILD_TESTING)
     target_include_directories(validation-test PRIVATE include)
     target_link_libraries(validation-test PRIVATE nlohmann_json::nlohmann_json)
     add_test(NAME validation COMMAND validation-test)
+    add_executable(csv-test tests/csv_test.cpp src/csv_parser.cpp)
+    target_include_directories(csv-test PRIVATE include)
+    add_test(NAME csv COMMAND csv-test)
 endif()
 
 file(GLOB SQL_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sql/*.sql")

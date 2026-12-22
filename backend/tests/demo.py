@@ -19,7 +19,7 @@ def docker(*args, **kwargs):
 
 
 def wait_for(check, description):
-    for i in range(90):
+    for _ in range(90):
         try:
             if check():
                 return
@@ -64,7 +64,8 @@ def main():
                            env=dict(os.environ, EXPECT_COMMENTS="1"))
             return
         start("frontend", "-p", "127.0.0.1:13000:80")
-        wait_for(lambda: available("http://127.0.0.1:13000/api/products"), "nginx и API")
+        wait_for(lambda: available("http://127.0.0.1:13000/api/products"),
+                 "nginx и API")
         print("Откройте http://127.0.0.1:13000/ — временная база. Ctrl+C завершает демо.", flush=True)
         while True:
             time.sleep(1)

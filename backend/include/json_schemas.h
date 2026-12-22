@@ -333,6 +333,16 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
       ],
       "additionalProperties": false
     },
+    "importResult": {
+      "type": "object",
+      "properties": {
+        "imported": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "created": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "updated": {"type": "integer", "minimum": 0, "maximum": 1000}
+      },
+      "required": ["imported", "created", "updated"],
+      "additionalProperties": false
+    },
     "error": {
       "type": "object",
       "properties": {
