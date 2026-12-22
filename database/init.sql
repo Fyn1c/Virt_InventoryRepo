@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS test_operations (
     "quantity"      INTEGER CHECK (quantity >= 1 AND quantity <= 100000),
     "from_status"   TEXT,
     "to_status"     TEXT, 
-    "created_at"    TIMESTAMPTZ NOT NULL DEFAULT now()
+    "created_at"    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    "comment"       varchar(500) 
 );
 
 CREATE TABLE IF NOT EXISTS products (
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS operations (
     "quantity"      INTEGER CHECK (quantity >= 1 AND quantity <= 100000),
     "from_status"   TEXT,
     "to_status"     TEXT, 
-    "created_at"    TIMESTAMPTZ NOT NULL DEFAULT now()
+    "created_at"    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    "comment"       varchar(500) 
 );
 
