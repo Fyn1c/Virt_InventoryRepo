@@ -1,0 +1,1 @@
+LOCK TABLE test_products IN EXCLUSIVE MODE

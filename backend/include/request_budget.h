@@ -4,11 +4,13 @@
 #include <chrono>
 #include <mutex>
 
+// Shared by the worker threads. Never use client-supplied IP headers as identity.
 class RequestBudget {
  public:
   explicit RequestBudget(double rate) : rate_(rate), tokens_(rate * 2) {}
 
-  bool Take(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) {
+  bool Take(std::chrono::steady_clock::time_point now =
+                std::chrono::steady_clock::now()) {
     std::lock_guard<std::mutex> lock(mutex_);
     now = std::max(now, last_);
     const std::chrono::duration<double> elapsed = now - last_;

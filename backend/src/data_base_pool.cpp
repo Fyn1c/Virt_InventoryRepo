@@ -1,4 +1,6 @@
 #include "data_base_pool.h"
+
+#include <chrono>
 #include <iostream>
 #include <stdexcept>
 
@@ -6,9 +8,7 @@ namespace {
 struct ConnectionGuard {
   DbPool* pool;
   PGconn* conn;
-  ~ConnectionGuard() { 
-    pool -> Release(conn); 
-  }
+  ~ConnectionGuard() { pool->Release(conn); }
 };
 
 void IgnoreNotice(void*, const char*) {}
@@ -40,7 +40,10 @@ DbPool::~DbPool() {
 
 PGconn* DbPool::Acquire() {
   std::unique_lock<std::mutex> lock(mutex_);
-  available_.wait(lock, [&] { return !pool_.empty(); });
+  if (!available_.wait_for(lock, std::chrono::seconds(5),
+                           [&] { return !pool_.empty(); })) {
+    throw std::runtime_error("DB pool timeout");
+  }
   PGconn* conn = pool_.back();
   pool_.pop_back();
   lock.unlock();
@@ -60,7 +63,8 @@ void DbPool::Release(PGconn* conn) {
   available_.notify_one();
 }
 
-PgResult DbPool::ExecParams(const std::string& sql, const std::vector<std::string>& params) {
+PgResult DbPool::ExecParams(const std::string& sql,
+                            const std::vector<std::string>& params) {
   PGconn* conn = Acquire();
   ConnectionGuard guard{this, conn};
   return ExecParamsTx(conn, sql, params);
@@ -81,14 +85,16 @@ PgResult DbPool::ExecParamsTx(PGconn* conn, const std::string& sql, const std::v
 bool DbPool::ExecTransaction(const std::function<void(PGconn*)>& fn) {
   PGconn* conn = Acquire();
   ConnectionGuard guard{this, conn};
-  auto execute = [&](const std::string& sql) {
+  auto execute = [&](const std::string& sql, const std::string& expected) {
     auto result = ExecParamsTx(conn, sql, {});
-    if (!result.is_command_ok()) throw std::runtime_error("Transaction command failed");
+    if (!result.is_command_ok() || PQcmdStatus(result.get()) != expected) {
+      throw std::runtime_error("Transaction command failed");
+    }
   };
   try {
-    execute("BEGIN ISOLATION LEVEL READ COMMITTED");
+    execute("BEGIN ISOLATION LEVEL READ COMMITTED", "BEGIN");
     fn(conn);
-    execute("COMMIT");
+    execute("COMMIT", "COMMIT");
     return true;
   } catch (...) {
     PgResult rollback(PQexec(conn, "ROLLBACK"));

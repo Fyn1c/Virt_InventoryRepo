@@ -1,7 +1,9 @@
 #include "validation.h"
+
 #include <charconv>
 #include <set>
 #include <stdexcept>
+
 #include "json_schemas.h"
 
 namespace validation {
@@ -279,6 +281,39 @@ std::string NormalizeName(const std::string& name) {
   return name.substr(first, name.find_last_not_of(' ') - first + 1);
 }
 
+// Includes Unicode whitespace and format characters commonly ignored by
+// spreadsheet applications before a formula. Input text is validated separately.
+bool IsSpreadsheetFormula(const std::string& text) {
+  std::size_t pos = 0;
+  while (pos < text.size()) {
+    const auto byte = static_cast<unsigned char>(text[pos]);
+    if (byte <= 0x20 || byte == 0x7F) {
+      ++pos;
+      continue;
+    }
+    bool skipped = false;
+    for (const std::string prefix : {"\u00A0", "\u1680", "\u2000", "\u2001",
+         "\u2002", "\u2003", "\u2004", "\u2005", "\u2006", "\u2007", "\u2008",
+         "\u2009", "\u200A", "\u200B", "\u200C", "\u200D", "\u200E", "\u200F",
+         "\u2028", "\u2029", "\u202A", "\u202B", "\u202C", "\u202D", "\u202E",
+         "\u202F", "\u205F", "\u2060", "\u2066", "\u2067", "\u2068", "\u2069",
+         "\u3000", "\uFEFF"}) {
+      if (text.compare(pos, prefix.size(), prefix) == 0) {
+        pos += prefix.size();
+        skipped = true;
+        break;
+      }
+    }
+    if (!skipped) break;
+  }
+  if (pos == text.size()) return false;
+  if (std::string("=+-@").find(text[pos]) != std::string::npos) return true;
+  for (const std::string prefix : {"\uFF1D", "\uFF0B", "\uFF0D", "\uFF20"}) {
+    if (text.compare(pos, prefix.size(), prefix) == 0) return true;
+  }
+  return false;
+}
+
 Result ValidateProductCreate(const json& body) {
   auto result = ValidateSchema(body, "productCreate");
   if (result.ok() && !Nonblank(body.at("name").get<std::string>())) {
@@ -289,6 +324,7 @@ Result ValidateProductCreate(const json& body) {
 
 OperationValidation ValidateOperationCreate(const json& body) {
   OperationValidation out;
+  // A movement may echo the full balance from React, even over 100000.
   out.result = ValidateSchema(body, "operationCreate");
   if (!out.result.ok()) return out;
   if (body.contains("comment") && !Nonblank(body.at("comment").get<std::string>())) {
@@ -401,6 +437,7 @@ Result ValidateResponse(const json& body, ResponseContract contract) {
     case ResponseContract::Operation: name = "operation"; break;
     case ResponseContract::OperationList: name = "operationList"; break;
     case ResponseContract::Statuses: name = "statuses"; break;
+    case ResponseContract::ImportResult: name = "importResult"; break;
     case ResponseContract::Error: name = "error"; break;
   }
   if (!name) throw std::logic_error("Unknown response contract");
@@ -419,6 +456,11 @@ Result ValidateResponse(const json& body, ResponseContract contract) {
       }
       break;
     case ResponseContract::Statuses: break;
+    case ResponseContract::ImportResult:
+      Require(result, body.at("imported").get<int>() ==
+                          body.at("created").get<int>() + body.at("updated").get<int>(),
+              "imported");
+      break;
     case ResponseContract::Error:
       Require(result, Nonblank(body.at("message").get<std::string>()), "message");
       if (body.contains("fields")) {

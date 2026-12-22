@@ -3,7 +3,6 @@
 #include <stdexcept>
 #include <string>
 
-#include "validation.h"
 
 inline void Check(bool condition, const char* expression, int line) {
   if (!condition) {

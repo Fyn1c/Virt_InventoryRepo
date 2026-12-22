@@ -1,6 +1,8 @@
+"""Optional independent schema test: python3 -m pip install jsonschema."""
 import json
 from pathlib import Path
 import unittest
+
 from jsonschema import Draft7Validator
 
 header = (Path(__file__).resolve().parents[1] / "include/json_schemas.h").read_text()
@@ -26,6 +28,9 @@ class SchemaTests(unittest.TestCase):
         self.assertFalse(self.valid("productQuery", {"sort": "bad"}))
 
     def test_response_shapes(self):
+        self.assertTrue(self.valid("importResult", {"imported": 3, "created": 1, "updated": 2}))
+        self.assertFalse(self.valid("importResult", {"imported": 1001, "created": 1001, "updated": 0}))
+        self.assertFalse(self.valid("importResult", {"imported": True, "created": 1, "updated": 0}))
         self.assertTrue(self.valid("statuses", {"statuses": [1, 2, 3]}))
         self.assertFalse(self.valid("statuses", {"statuses": [1, 2, 4]}))
         self.assertTrue(self.valid("operationList", []))

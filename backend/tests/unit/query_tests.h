@@ -1,6 +1,7 @@
 #pragma once
 
 #include "test_support.h"
+#include "validation.h"
 
 inline void TestQuery() {
   using validation::ProductQuery;
