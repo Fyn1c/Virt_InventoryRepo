@@ -6,7 +6,11 @@
 
 namespace db_mapping {
 
-enum class ProductStatus : int { OnWarehouse = 1, Given = 2, Reserved = 3 };
+enum class ProductStatus : int { 
+  OnWarehouse = 1, 
+  Given = 2, 
+  Reserved = 3 
+};
 
 inline std::optional<ProductStatus> ParseStatusId(int id) {
   switch (id) {

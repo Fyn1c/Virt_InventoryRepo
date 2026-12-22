@@ -23,11 +23,9 @@ ApiError ApiError::InsufficientStock(const std::string& message) {
 ApiError ApiError::Internal() {
   return {500, "internal_error", "Внутренняя ошибка сервера", {}};
 }
-
 HttpResponse JsonResponse(int status, const nlohmann::json& body, validation::ResponseContract contract) {
   return {status, "application/json; charset=utf-8", validation::CheckedDump(body, contract)};
 }
-
 HttpResponse ErrorResponse(const ApiError& error) {
   return JsonResponse(error.http_status, error.ToJson(), validation::ResponseContract::Error);
 }

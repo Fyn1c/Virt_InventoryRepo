@@ -1,5 +1,4 @@
 #include "data_base_pool.h"
-
 #include <iostream>
 #include <stdexcept>
 
@@ -7,7 +6,9 @@ namespace {
 struct ConnectionGuard {
   DbPool* pool;
   PGconn* conn;
-  ~ConnectionGuard() { pool->Release(conn); }
+  ~ConnectionGuard() { 
+    pool -> Release(conn); 
+  }
 };
 
 void IgnoreNotice(void*, const char*) {}
@@ -59,8 +60,7 @@ void DbPool::Release(PGconn* conn) {
   available_.notify_one();
 }
 
-PgResult DbPool::ExecParams(const std::string& sql,
-                            const std::vector<std::string>& params) {
+PgResult DbPool::ExecParams(const std::string& sql, const std::vector<std::string>& params) {
   PGconn* conn = Acquire();
   ConnectionGuard guard{this, conn};
   return ExecParamsTx(conn, sql, params);

@@ -34,7 +34,7 @@ inline void TestRequests() {
                              json("выдано"), json("В резерве")}) {
     const auto checked = ValidateOperationCreate({{"type", "moving"}, {"targetStatus", status}});
     CHECK(checked.result.ok());
-    CHECK(checked.request.quantity == 1);
+    CHECK(checked.request.quantity == 0);
     CHECK(checked.request.target_status.has_value());
   }
   for (const auto& status : {json(0), json(4), json(1.0), json(true),

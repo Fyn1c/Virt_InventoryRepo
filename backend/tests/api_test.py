@@ -8,8 +8,8 @@ import unittest
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("url", nargs="?", default="http://127.0.0.1:8080")
-    parser.add_argument("--empty-db", action="store_true", help="Require an init-only database before tests")
+    parser.add_argument("url", nargs="?", default = "http://127.0.0.1:8080")
+    parser.add_argument("--empty-db", action = "store_true", help="Require an init-only database before tests")
     parser.add_argument("--seeded-db", action="store_true", help="Check the original seed before tests")
     args = parser.parse_args()
     if args.empty_db and args.seeded_db:
@@ -32,6 +32,32 @@ def main():
             sys.exit(f"Seed count outside TZ: {len(products)} products, {len(operations)} operations")
         if not any(row["stock"] == 0 for row in products) or not any(row["stock"] > 0 for row in products):
             sys.exit("Seed must include zero and positive stock")
+        balances = {p["id"]: 0 for p in products}
+        states = {p["id"]: 1 for p in products}
+        for op in reversed(operations):
+            key = op["productId"]
+            qty = op["quantity"]
+            if not isinstance(qty, int) or not 1 <= qty <= 100000:
+                sys.exit("Invalid seed quantity")
+            if op["type"] == "income":
+                if balances[key] == 0 and states[key] == 2:
+                    states[key] = 1
+                balances[key] += qty
+            else:
+                if op["fromStatus"] != states[key]:
+                    sys.exit("Incorrect seed status transition")
+                if op["type"] == "moving":
+                    if qty != balances[key]:
+                        sys.exit("Seed movement does not match stock")
+                    states[key] = op["toStatus"]
+                else:
+                    balances[key] -= qty
+                    states[key] = 1 if balances[key] else 2
+            if balances[key] < 0 or op["toStatus"] != states[key]:
+                sys.exit("Invalid seed operation result")
+        if any((p["stock"], p["status"]) != (balances[p["id"]], states[p["id"]])
+               for p in products):
+            sys.exit("Seed products inconsistent with history")
         print("Seed checks passed")
     suite = unittest.defaultTestLoader.discover(str(folder), pattern="test_*.py")
     result = unittest.TextTestRunner(verbosity=2).run(suite)

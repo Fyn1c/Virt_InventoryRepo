@@ -4,9 +4,7 @@
 #include <optional>
 #include <string>
 #include <vector>
-
 #include <nlohmann/json.hpp>
-
 #include "db_mapping.h"
 
 namespace validation {
@@ -18,7 +16,9 @@ struct FieldError {
 
 struct Result {
   std::vector<FieldError> errors;
-  bool ok() const { return errors.empty(); }
+  bool ok() const { 
+    return errors.empty(); 
+  }
   void Add(const std::string& field, const std::string& message);
 };
 
@@ -26,24 +26,36 @@ constexpr std::size_t kMaxBodyBytes = 65536;
 constexpr std::size_t kMaxTargetBytes = 4096;
 constexpr std::int64_t kMaxSafeInteger = 9007199254740991LL;
 
-enum class OperationType { Income, Expense, Move };
+enum class OperationType { 
+  Income,
+  Expense,
+  Move 
+};
+
 struct OperationRequest {
   OperationType type{};
   std::int64_t quantity{};
   std::optional<db_mapping::ProductStatus> target_status;
 };
+
 struct OperationValidation {
   Result result;
   OperationRequest request;
 };
+
 struct ProductQuery {
   std::string search;
   std::string sort;
 };
 
 enum class ResponseContract {
-  Product, ProductWithOperations, ProductList, Operation, OperationList,
-  Statuses, Error
+  Product, 
+  ProductWithOperations,
+  ProductList, 
+  Operation, 
+  OperationList,
+  Statuses, 
+  Error
 };
 
 std::optional<nlohmann::json> ParseBody(const std::string& raw);

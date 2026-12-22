@@ -11,6 +11,10 @@ class BusinessTests(ApiCase):
         self.assertEqual(product["statusId"], 1)
         self.assertEqual(self.assert_stock(path, 0)["operations"], [])
         operation = self.operation(path, "income", 7)
+        before = self.api("GET", path)
+        self.api("DELETE", path, expected=400)
+        self.assertEqual(before, self.api("GET", path))
+        self.operation(path, "write_down", 7)
         self.api("DELETE", path, expected=204)
         self.api("GET", path, expected=404)
         self.api("DELETE", path, expected=404)
@@ -57,7 +61,7 @@ class BusinessTests(ApiCase):
     def test_expense_after_move(self):
         path, _ = self.product()
         self.operation(path, "income", 7)
-        self.operation(path, "moving", 1, targetStatus=3)
+        self.operation(path, "moving", 7, targetStatus=3)
         partial = self.operation(path, "write_down", 5)
         self.assert_result_status(path, partial, 2, 3, 1)
         complete = self.operation(path, "write_down", 2)
@@ -82,7 +86,7 @@ class BusinessTests(ApiCase):
         self.assertEqual(self.api("GET", "/statuses"), {"statuses": [1, 2, 3]})
         self.operation(path, "income", 7)
         for previous, target in [(1, 2), (2, 3), (3, 1)]:
-            operation = self.operation(path, "moving", 1, targetStatus=target)
+            operation = self.operation(path, "moving", 7, targetStatus=target)
             self.assertEqual(operation["fromStatus"], previous)
             for key in ("status", "statusId", "toStatus", "targetStatus", "resultStatus"):
                 self.assertEqual(operation[key], target)
@@ -123,8 +127,8 @@ class BusinessTests(ApiCase):
 
     def test_move_zero_stock(self):
         path, _ = self.product()
-        self.operation(path, "moving", 1, targetStatus=2)
-        self.assertEqual(self.assert_stock(path, 0)["status"], 2)
+        self.operation(path, "moving", 1, 400, targetStatus=2)
+        self.assertEqual(self.assert_stock(path, 0)["operations"], [])
 
     def test_concurrent_income(self):
         path, _ = self.product()
