@@ -35,8 +35,8 @@ function getUrlParams(): {
 function LogoIcon() {
   return (
     <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-      <path d="M18 3 31 10v16L18 33 5 26V10L18 3Z" fill="#B8BDFF" stroke="#7C4DFF" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M5 10l13 7 13-7M18 17v16" stroke="#7C4DFF" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M18 3 31 10v16L18 33 5 26V10L18 3Z" fill="#C4DAE8" stroke="#432F2E" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M5 10l13 7 13-7M18 17v16" stroke="#432F2E" strokeWidth="2" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -52,16 +52,16 @@ function WarehouseArt() {
       {/* Фоновая фигура */}
       <path
         d="M120 300C60 210 120 90 250 70c120-18 270 20 280 150 8 100-60 110-130 100-60-8-90 30-150 20-60-8-100 0-130-40Z"
-        fill="#B8BDFF"
+        fill="#C4DAE8"
       />
 
       {/* Стеллаж */}
-      <g stroke="#0B0B1A" strokeWidth="6" strokeLinecap="round">
+      <g stroke="#432F2E" strokeWidth="6" strokeLinecap="round">
         <path d="M190 80v200M310 80v200M430 80v200" />
       </g>
 
       {/* Полки */}
-      <g fill="none" stroke="#7C4DFF" strokeWidth="3">
+      <g fill="#FFFDF5" stroke="#A4735D" strokeWidth="3">
         {[100, 140, 180, 220].map((y) => (
           <g key={y}>
             <rect x="205" y={y} width="90" height="30" rx="3" />
@@ -77,8 +77,8 @@ function WarehouseArt() {
         width="450"
         height="46"
         rx="23"
-        fill="#0B0B1A"
-        stroke="#B8BDFF"
+        fill="#432F2E"
+        stroke="#60423B"
         strokeWidth="3"
       />
 
@@ -87,8 +87,8 @@ function WarehouseArt() {
       {/* Левая грань */}
       <path
         d="M95 215 L145 235 L145 345 L95 315 Z"
-        fill="#1B1B3A"
-        stroke="#0B0B1A"
+        fill="#432F2E"
+        stroke="#432F2E"
         strokeWidth="3"
         strokeLinejoin="round"
       />
@@ -96,8 +96,8 @@ function WarehouseArt() {
       {/* Передняя грань */}
       <path
         d="M145 235 L265 210 L265 320 L145 345 Z"
-        fill="#14142B"
-        stroke="#0B0B1A"
+        fill="#60423B"
+        stroke="#432F2E"
         strokeWidth="3"
         strokeLinejoin="round"
       />
@@ -105,13 +105,13 @@ function WarehouseArt() {
       {/* Верхняя грань */}
       <path
         d="M95 215 L215 190 L265 210 L145 235 Z"
-        fill="#29294D"
+        fill="#A4735D"
       />
 
-      {/* Фиолетовая наклейка */}
+      {/* Голубая наклейка */}
       <path
         d="M190 245 L225 238 L225 270 L190 277 Z"
-        fill="#7C4DFF"
+        fill="#C4DAE8"
       />
 
       {/* Левая маленькая коробка — уменьшенная копия большой */}
@@ -119,8 +119,8 @@ function WarehouseArt() {
         {/* Левая грань */}
         <path
           d="M95 215 L145 235 L145 345 L95 315 Z"
-          fill="#1B1B3A"
-          stroke="#0B0B1A"
+          fill="#432F2E"
+          stroke="#432F2E"
           strokeWidth="6"
           strokeLinejoin="round"
         />
@@ -128,8 +128,8 @@ function WarehouseArt() {
         {/* Передняя грань */}
         <path
           d="M145 235 L265 210 L265 320 L145 345 Z"
-          fill="#14142B"
-          stroke="#0B0B1A"
+          fill="#60423B"
+          stroke="#432F2E"
           strokeWidth="6"
           strokeLinejoin="round"
         />
@@ -137,13 +137,13 @@ function WarehouseArt() {
         {/* Верхняя грань */}
         <path
           d="M95 215 L215 190 L265 210 L145 235 Z"
-          fill="#29294D"
+          fill="#A4735D"
         />
 
-        {/* Фиолетовая наклейка */}
+        {/* Голубая наклейка */}
         <path
           d="M190 245 L225 238 L225 270 L190 277 Z"
-          fill="#7C4DFF"
+          fill="#C4DAE8"
         />
       </g>
 
@@ -152,8 +152,8 @@ function WarehouseArt() {
         {/* Левая грань */}
         <path
           d="M95 215 L145 235 L145 345 L95 315 Z"
-          fill="#1B1B3A"
-          stroke="#0B0B1A"
+          fill="#432F2E"
+          stroke="#432F2E"
           strokeWidth="6"
           strokeLinejoin="round"
         />
@@ -161,8 +161,8 @@ function WarehouseArt() {
         {/* Передняя грань */}
         <path
           d="M145 235 L265 210 L265 320 L145 345 Z"
-          fill="#14142B"
-          stroke="#0B0B1A"
+          fill="#60423B"
+          stroke="#432F2E"
           strokeWidth="6"
           strokeLinejoin="round"
         />
@@ -170,21 +170,21 @@ function WarehouseArt() {
         {/* Верхняя грань */}
         <path
           d="M95 215 L215 190 L265 210 L145 235 Z"
-          fill="#29294D"
+          fill="#A4735D"
         />
 
-        {/* Фиолетовая наклейка */}
+        {/* Голубая наклейка */}
         <path
           d="M190 245 L225 238 L225 270 L190 277 Z"
-          fill="#7C4DFF"
+          fill="#C4DAE8"
         />
       </g>
 
       {/* Ролики конвейера */}
       {[100, 150, 200, 250, 300, 350, 400, 450, 495].map((x) => (
         <g key={x}>
-          <circle cx={x} cy="368" r="9" fill="#fff" />
-          <circle cx={x} cy="368" r="4" fill="#0B0B1A" />
+          <circle cx={x} cy="368" r="9" fill="#FFFDF5" />
+          <circle cx={x} cy="368" r="4" fill="#432F2E" />
         </g>
       ))}
     </svg>
@@ -338,7 +338,7 @@ export function App() {
 
         <section className="hero">
           <div>
-            <h1>Складской учёт без сложностей</h1>
+            <h1>Склад Виртика</h1>
             <p>Контроль остатков, движение товаров и журнал операций в одном сервисе.</p>
 
             <div className="actions">
