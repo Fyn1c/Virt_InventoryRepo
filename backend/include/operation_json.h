@@ -8,10 +8,8 @@
 #include "db_mapping.h"
 
 inline nlohmann::json ReadStatus(PGresult* result, int row, int column) {
-    if (PQgetisnull(result, row, column)) {
-        return nullptr;
-    }
-    return db_mapping::StatusId(PQgetvalue(result, row, column));
+  if (PQgetisnull(result, row, column)) return nullptr;
+  return db_mapping::StatusId(PQgetvalue(result, row, column));
 }
 
 inline nlohmann::json OperationJson(PGresult* result, int row = 0) {
@@ -44,5 +42,4 @@ inline nlohmann::json OperationJson(PGresult* result, int row = 0) {
     operation["comment"] = PQgetvalue(result, row, 8);
   }
   return operation;
-
 }

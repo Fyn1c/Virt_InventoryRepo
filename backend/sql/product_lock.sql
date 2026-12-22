@@ -1,7 +1,1 @@
-SELECT
-    status
-FROM
-    test_products
-WHERE
-    id = $1 FOR
-UPDATE
+SELECT status FROM test_products WHERE id=$1 FOR UPDATE

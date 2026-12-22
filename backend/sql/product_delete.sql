@@ -1,4 +1,1 @@
-DELETE FROM
-    test_products
-WHERE
-    id = $1
+DELETE FROM test_products WHERE id = $1

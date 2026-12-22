@@ -26,6 +26,14 @@ class JournalTests(ApiCase):
         self.assertIsNone(move["quantity"])
         self.assertEqual(self.assert_stock(path, 100007)["status"], 1)
 
+    def test_react_large_move(self):
+        path, _ = self.product()
+        self.operation(path, "income", 100000)
+        self.operation(path, "income", 1)
+        self.operation(path, "moving", 100002, 400, targetStatus=3)
+        self.operation(path, "moving", 100001, targetStatus=3)
+        self.assertEqual(self.assert_stock(path, 100001)["status"], 3)
+
     def test_filters_csv(self):
         path, p = self.product('=Стол, "Б" ' + self.token)
         other, _ = self.product()

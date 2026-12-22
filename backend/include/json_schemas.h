@@ -83,7 +83,7 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
           ]
         },
         "quantity": {
-          "$ref": "#/definitions/quantity"
+          "type": "integer", "minimum": 1, "maximum": 9007199254740991
         },
         "targetStatus": {
           "type": [
@@ -386,4 +386,4 @@ inline constexpr char kJsonSchemas[] = R"SCHEMA(
   }
 }
 )SCHEMA";
-}
+} 

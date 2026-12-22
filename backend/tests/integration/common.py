@@ -18,6 +18,12 @@ def call(method, path, body=None, raw=None, content_type="application/json"):
         response = urllib.request.urlopen(request, timeout=30)
     except urllib.error.HTTPError as error:
         response = error
+    except urllib.error.URLError as error:
+        raise RuntimeError(
+            f"API недоступен по адресу {BASE}. Проверьте запуск БД и сервера, "
+            "а также INVENTORY_TEST_URL. Из корня проекта можно запустить "
+            "python3 backend/tests/demo.py --test"
+        ) from error
     with response:
         raw = response.read()
         return response.code, json.loads(raw) if raw else None
