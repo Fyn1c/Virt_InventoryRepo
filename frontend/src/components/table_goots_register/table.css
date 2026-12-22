@@ -7,12 +7,12 @@
 
 .table-title {
   margin: 0;
-  color: #1f2937;
+  color: #432f2e;
 }
 
 .table-subtitle {
   margin: 4px 0 0;
-  color: #6b7280;
+  color: #7a5749;
   font-size: 14px;
 }
 
@@ -29,6 +29,10 @@
   border: none;
   background: none;
   cursor: pointer;
-  color: #6b7280;
+  color: #7a5749;
   font-size: 14px;
+}
+
+.search-clear:hover {
+  background: none;
 }
