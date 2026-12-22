@@ -1,8 +1,6 @@
-"""Optional independent schema test: python3 -m pip install jsonschema."""
 import json
 from pathlib import Path
 import unittest
-
 from jsonschema import Draft7Validator
 
 header = (Path(__file__).resolve().parents[1] / "include/json_schemas.h").read_text()

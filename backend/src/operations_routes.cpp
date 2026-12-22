@@ -1,7 +1,5 @@
 #include "operations_routes.hpp"
-
 #include <stdexcept>
-
 #include "errors.h"
 #include "operation_json.h"
 #include "sql_queries.hpp"
@@ -27,14 +25,12 @@ std::int64_t ComputeStock(PGconn* conn, const std::string& id) {
   }
   return stock;
 }
-}  // namespace
+}
 
-HttpResponse HandleCreateOperation(DbPool& db, int product_id,
-                                   const std::string& raw_body) {
+HttpResponse HandleCreateOperation(DbPool& db, int product_id, const std::string& raw_body) {
   const auto body = validation::ParseBody(raw_body);
   if (!body)
-    return ErrorResponse(
-        ApiError::ValidationError({{"body", "Некорректный JSON"}}));
+    return ErrorResponse(ApiError::ValidationError({{"body", "Некорректный JSON"}}));
   const auto checked = validation::ValidateOperationCreate(*body);
   if (!checked.result.ok())
     return ErrorResponse(ApiError::ValidationError(checked.result.errors));
@@ -51,8 +47,7 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
       const auto stock = ComputeStock(conn, id);
       auto quantity = std::to_string(request.quantity);
       if (body->contains("comment")) {
-        auto check =
-            DbPool::ExecParamsTx(conn, sql_queries::comment_enabled, {});
+        auto check = DbPool::ExecParamsTx(conn, sql_queries::comment_enabled, {});
         if (!check.is_ok() || PQntuples(check.get()) != 1)
           throw std::runtime_error("Comment check failed");
         if (std::string(PQgetvalue(check.get(), 0, 0)) != "t")
@@ -67,8 +62,7 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
             throw StockLimit{};
           type = "in";
           to = old_status;
-          if (stock == 0 && db_mapping::StatusFromDb(old_status) ==
-                                db_mapping::ProductStatus::Given) {
+          if (stock == 0 && db_mapping::StatusFromDb(old_status) == db_mapping::ProductStatus::Given) {
             to = db_mapping::StatusToDb(db_mapping::ProductStatus::OnWarehouse);
           }
           break;
@@ -76,17 +70,13 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
           if (request.quantity > stock) throw InsufficientStock{};
           type = "out";
           from = old_status;
-          to = db_mapping::StatusToDb(
-              stock - request.quantity == 0
-                  ? db_mapping::ProductStatus::Given
-                  : db_mapping::ProductStatus::OnWarehouse);
+          to = db_mapping::StatusToDb(stock - request.quantity == 0 ? db_mapping::ProductStatus::Given : db_mapping::ProductStatus::OnWarehouse);
           break;
         case validation::OperationType::Move:
           if (stock == 0 ||
               (body->contains("quantity") && request.quantity != stock)) {
             throw InvalidMove{};
           }
-          // The DB permits NULL for a status change without a quantity.
           quantity = stock > 100000 ? "" : std::to_string(stock);
           type = "move";
           from = old_status;
@@ -94,23 +84,18 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
           break;
       }
       if (to != old_status) {
-        auto update =
-            DbPool::ExecParamsTx(conn, sql_queries::product_status, {to, id});
+        auto update = DbPool::ExecParamsTx(conn, sql_queries::product_status, {to, id});
         if (!update.is_command_ok()) {
           throw std::runtime_error("Status update failed");
         }
       }
-      auto insert = DbPool::ExecParamsTx(conn, sql_queries::operation_create,
-                                         {id, type, quantity, from, to});
+      auto insert = DbPool::ExecParamsTx(conn, sql_queries::operation_create, {id, type, quantity, from, to});
       if (!insert.is_ok() || PQntuples(insert.get()) != 1) {
         throw std::runtime_error("Operation insert failed");
       }
       auto operation = OperationJson(insert.get());
       if (body->contains("comment")) {
-        auto saved =
-            DbPool::ExecParamsTx(conn, sql_queries::comment_save,
-                                 {PQgetvalue(insert.get(), 0, 0),
-                                  body->at("comment").get<std::string>()});
+        auto saved = DbPool::ExecParamsTx(conn, sql_queries::comment_save, {PQgetvalue(insert.get(), 0, 0), body->at("comment").get<std::string>()});
         if (!saved.is_ok() || PQntuples(saved.get()) != 1)
           throw std::runtime_error("Comment save failed");
         operation["comment"] = PQgetvalue(saved.get(), 0, 0);
@@ -180,10 +165,7 @@ std::string CsvCell(const json& value, bool user_text) {
   if (!value.is_string()) return value.dump();
   const auto text = value.get<std::string>();
   std::string cell = "\"";
-  // Keep spreadsheet formulas inert, including after leading whitespace.
-  if (user_text && text.find_first_not_of(" ") != std::string::npos &&
-      std::string("=+-@").find(text[text.find_first_not_of(" ")]) !=
-          std::string::npos)
+  if (user_text && text.find_first_not_of(" ") != std::string::npos && std::string("=+-@").find(text[text.find_first_not_of(" ")]) != std::string::npos)
     cell += '\'';
   for (char c : text) {
     if (c == '"') cell += '"';
@@ -191,22 +173,18 @@ std::string CsvCell(const json& value, bool user_text) {
   }
   return cell + '"';
 }
-}  // namespace
+}
 
-HttpResponse HandleListOperations(DbPool& db, const std::string& query,
-                                  bool csv) {
+HttpResponse HandleListOperations(DbPool& db, const std::string& query, bool csv) {
   Filters filters;
   if (!ParseFilters(query, filters)) {
     return ErrorResponse(
         ApiError::ValidationError({{"query", "Проверьте type и productId"}}));
   }
-  auto result = db.ExecParams(
-      sql_queries::operations_list,
-      {std::to_string(filters.product), filters.type, csv ? "5001" : "0"});
+  auto result = db.ExecParams(sql_queries::operations_list, {std::to_string(filters.product), filters.type, csv ? "5001" : "0"});
   if (!result.is_ok()) return ErrorResponse(ApiError::Internal());
   if (csv && PQntuples(result.get()) > 5000) {
-    return ErrorResponse(ApiError::ValidationError(
-        {{"query", "Экспорт ограничен 5000 операциями. Уточните фильтры."}}));
+    return ErrorResponse(ApiError::ValidationError({{"query", "Экспорт ограничен 5000 операциями. Уточните фильтры."}}));
   }
   json operations = json::array();
   std::string data =

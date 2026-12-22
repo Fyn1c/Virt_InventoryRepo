@@ -1,8 +1,6 @@
 #include "product_routes.h"
-
 #include <nlohmann/json.hpp>
 #include <stdexcept>
-
 #include "errors.h"
 #include "operation_json.h"
 #include "sql_queries.hpp"
@@ -23,10 +21,9 @@ json ProductJson(PGresult* result, int row, std::int64_t stock) {
           {"actions", ""},
           {"statusId", status}};
 }
-}  // namespace
+}  
 
-HttpResponse HandleListProducts(DbPool& db, const std::string& search,
-                                const std::string& sort) {
+HttpResponse HandleListProducts(DbPool& db, const std::string& search, const std::string& sort) {
   const auto checked = validation::ValidateSearch(search, sort);
   if (!checked.ok())
     return ErrorResponse(ApiError::ValidationError(checked.errors));
@@ -34,8 +31,7 @@ HttpResponse HandleListProducts(DbPool& db, const std::string& search,
   if (!result.is_ok()) return ErrorResponse(ApiError::Internal());
   json products = json::array();
   for (int i = 0; i < PQntuples(result.get()); ++i) {
-    products.push_back(ProductJson(result.get(), i,
-                                   std::stoll(PQgetvalue(result.get(), i, 4))));
+    products.push_back(ProductJson(result.get(), i, std::stoll(PQgetvalue(result.get(), i, 4))));
   }
   return JsonResponse(200, products, ResponseContract::ProductList);
 }
@@ -52,10 +48,8 @@ HttpResponse HandleGetProduct(DbPool& db, int product_id) {
       response = ErrorResponse(ApiError::NotFound("Товар не найден"));
       return;
     }
-    json product = ProductJson(result.get(), 0,
-                               std::stoll(PQgetvalue(result.get(), 0, 4)));
-    auto operations =
-        DbPool::ExecParamsTx(conn, sql_queries::product_operations, {id});
+    json product = ProductJson(result.get(), 0, std::stoll(PQgetvalue(result.get(), 0, 4)));
+    auto operations = DbPool::ExecParamsTx(conn, sql_queries::product_operations, {id});
     if (!operations.is_ok())
       throw std::runtime_error("Operations query failed");
     product["operations"] = json::array();
@@ -76,8 +70,7 @@ HttpResponse HandleCreateProduct(DbPool& db, const std::string& raw_body) {
   const auto checked = validation::ValidateProductCreate(*body);
   if (!checked.ok())
     return ErrorResponse(ApiError::ValidationError(checked.errors));
-  const std::string name =
-      validation::NormalizeName(body->at("name").get<std::string>());
+  const std::string name = validation::NormalizeName(body->at("name").get<std::string>());
   HttpResponse response;
   db.ExecTransaction([&](PGconn* conn) {
     auto result = DbPool::ExecParamsTx(
@@ -86,8 +79,7 @@ HttpResponse HandleCreateProduct(DbPool& db, const std::string& raw_body) {
     if (!result.is_ok() || PQntuples(result.get()) != 1) {
       throw std::runtime_error("Product insert failed");
     }
-    response = JsonResponse(201, ProductJson(result.get(), 0, 0),
-                            ResponseContract::Product);
+    response = JsonResponse(201, ProductJson(result.get(), 0, 0), ResponseContract::Product);
   });
   return response;
 }
@@ -106,8 +98,7 @@ HttpResponse HandleDeleteProduct(DbPool& db, int product_id) {
     if (!stock.is_ok() || PQntuples(stock.get()) != 1)
       throw std::runtime_error("Stock failed");
     if (std::string(PQgetvalue(stock.get(), 0, 0)) != "0") {
-      response = ErrorResponse(ApiError::ValidationError(
-          {{"stock", "Удаление возможно только при нулевом остатке"}}));
+      response = ErrorResponse(ApiError::ValidationError({{"stock", "Удаление возможно только при нулевом остатке"}}));
       return;
     }
     auto result = DbPool::ExecParamsTx(conn, sql_queries::product_delete, {id});
@@ -121,6 +112,5 @@ HttpResponse HandleDeleteProduct(DbPool& db, int product_id) {
 }
 
 HttpResponse HandleGetStatuses() {
-  return JsonResponse(200, {{"statuses", json::array({1, 2, 3})}},
-                      ResponseContract::Statuses);
+  return JsonResponse(200, {{"statuses", json::array({1, 2, 3})}}, ResponseContract::Statuses);
 }

@@ -8,8 +8,8 @@ import unittest
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("url", nargs="?", default="http://127.0.0.1:8080")
-    parser.add_argument("--empty-db", action="store_true", help="Require an init-only database before tests")
+    parser.add_argument("url", nargs="?", default = "http://127.0.0.1:8080")
+    parser.add_argument("--empty-db", action = "store_true", help="Require an init-only database before tests")
     parser.add_argument("--seeded-db", action="store_true", help="Check the original seed before tests")
     args = parser.parse_args()
     if args.empty_db and args.seeded_db:

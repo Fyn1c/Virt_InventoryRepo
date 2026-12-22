@@ -13,7 +13,6 @@
 #include <memory>
 #include <mutex>
 #include <thread>
-
 #include "errors.h"
 #include "product_routes.h"
 #include "request_budget.h"
@@ -44,8 +43,7 @@ HttpResponse InternalError() {
   }
 }
 
-bool InsideRoot(const std::filesystem::path& file,
-                const std::filesystem::path& root) {
+bool InsideRoot(const std::filesystem::path& file, const std::filesystem::path& root) {
   const auto relative = file.lexically_relative(root);
   return !relative.empty() && *relative.begin() != "..";
 }
@@ -67,8 +65,7 @@ std::string MimeType(const std::filesystem::path& file) {
 HttpResponse StaticFile(const std::string& path) {
   namespace fs = std::filesystem;
   const auto decoded = validation::DecodeUrl(path, false);
-  if (!decoded || decoded->empty() || decoded->front() != '/' ||
-      decoded->find('\\') != std::string::npos) {
+  if (!decoded || decoded->empty() || decoded->front() != '/' || decoded->find('\\') != std::string::npos) {
     return Invalid("path", "Некорректный путь");
   }
   const fs::path relative(decoded->substr(1));
@@ -80,13 +77,11 @@ HttpResponse StaticFile(const std::string& path) {
     }
   }
   const bool index = *decoded == "/" || *decoded == "/index.html";
-  const bool asset = decoded->compare(0, 8, "/assets/") == 0 ||
-                     *decoded == "/favicon.ico" || *decoded == "/vite.svg";
+  const bool asset = decoded->compare(0, 8, "/assets/") == 0 || *decoded == "/favicon.ico" || *decoded == "/vite.svg";
   if (!index && !asset) return ErrorResponse(ApiError::NotFound("Not Found"));
 
   const char* env = std::getenv("STATIC_ROOT");
-  const auto root =
-      fs::weakly_canonical(fs::absolute(env ? env : "../frontend/dist"));
+  const auto root = fs::weakly_canonical(fs::absolute(env ? env : "../frontend/dist"));
   auto file = root;
   const auto resource = index ? fs::path("index.html") : relative;
   for (const auto& part : resource) {
@@ -129,8 +124,7 @@ bool ReadOnly() {
   return mode && std::string(mode) != "0";
 }
 
-HttpResponse Route(DbPool& db,
-                   const http::request<http::string_body>& request) {
+HttpResponse Route(DbPool& db, const http::request<http::string_body>& request) {
   const std::string target(request.target());
   if (target.empty() || target.front() != '/' ||
       target.size() > validation::kMaxTargetBytes ||
@@ -139,8 +133,7 @@ HttpResponse Route(DbPool& db,
   }
   const auto qpos = target.find('?');
   std::string path = target.substr(0, qpos);
-  const std::string query =
-      qpos == std::string::npos ? "" : target.substr(qpos + 1);
+  const std::string query = qpos == std::string::npos ? "" : target.substr(qpos + 1);
   if (path.find("//") != std::string::npos ||
       path.find_first_of("%\\") != std::string::npos ||
       path.find("/.") != std::string::npos) {
@@ -149,8 +142,7 @@ HttpResponse Route(DbPool& db,
   const bool api = path == "/api" || path.compare(0, 5, "/api/") == 0;
   if (api) path = path.substr(4);
   const auto method = request.method();
-  const bool write =
-      method == http::verb::post || method == http::verb::delete_;
+  const bool write = method == http::verb::post || method == http::verb::delete_;
   if (method != http::verb::get && !write) {
     return ErrorResponse(ApiError::NotFound("Not Found"));
   }
@@ -177,11 +169,8 @@ HttpResponse Route(DbPool& db,
     return ErrorResponse({429, "rate_limited", "Слишком много запросов", {}});
   }
   const bool product_list = path == "/products" && method == http::verb::get;
-  const bool journal = method == http::verb::get &&
-                       (path == "/operations" || path == "/operations/export");
-  const bool known_path = path == "/products" || path == "/operations" ||
-                          path == "/statuses" ||
-                          path.compare(0, 10, "/products/") == 0;
+  const bool journal = method == http::verb::get && (path == "/operations" || path == "/operations/export");
+  const bool known_path = path == "/products" || path == "/operations" || path == "/statuses" || path.compare(0, 10, "/products/") == 0;
   if ((api || known_path) && !product_list && !journal && !query.empty()) {
     return Invalid("query", "Параметры не поддерживаются");
   }
@@ -227,15 +216,14 @@ HttpResponse Route(DbPool& db,
   if (!api && !known_path && method == http::verb::get) return StaticFile(path);
   return ErrorResponse(ApiError::NotFound("Not Found"));
 }
-}  // namespace
+}
 
 Server::Server(const std::string& address, unsigned short port, DbPool& db)
     : db_(db), address_(address), port_(port) {}
 
 void Server::Run() {
   net::io_context accept_context;
-  tcp::acceptor acceptor(accept_context,
-                         {net::ip::make_address(address_), port_});
+  tcp::acceptor acceptor(accept_context, {net::ip::make_address(address_), port_});
   std::mutex mutex;
   std::condition_variable available;
   std::size_t pending = 0;
@@ -260,8 +248,7 @@ void Server::Run() {
       std::lock_guard<std::mutex> lock(mutex);
       ++pending;
     }
-    net::post(workers, [this, context, socket = std::move(socket), deadline,
-                        &mutex, &available, &pending]() mutable {
+    net::post(workers, [this, context, socket = std::move(socket), deadline, &mutex, &available, &pending]() mutable {
       try {
         HandleSession(socket, deadline);
       } catch (...) {
@@ -276,11 +263,9 @@ void Server::Run() {
   }
 }
 
-void Server::HandleSession(tcp::socket& socket,
-                           std::chrono::steady_clock::time_point deadline) {
+void Server::HandleSession(tcp::socket& socket, std::chrono::steady_clock::time_point deadline) {
   if (std::chrono::steady_clock::now() >= deadline) return;
-  auto& context =
-      static_cast<net::io_context&>(socket.get_executor().context());
+  auto& context = static_cast<net::io_context&>(socket.get_executor().context());
   beast::tcp_stream stream(std::move(socket));
   boost::system::error_code ec;
   beast::flat_buffer buffer(validation::kMaxBodyBytes + kHeaderLimit);
@@ -288,20 +273,16 @@ void Server::HandleSession(tcp::socket& socket,
   parser.body_limit(validation::kMaxBodyBytes);
   parser.header_limit(kHeaderLimit);
   stream.expires_at(deadline);
-  http::async_read(
-      stream, buffer, parser,
-      [&](boost::system::error_code error, std::size_t) { ec = error; });
+  http::async_read(stream, buffer, parser, [&](boost::system::error_code error, std::size_t) { ec = error; });
   context.run();
   context.restart();
-  if (ec == http::error::end_of_stream || ec == beast::error::timeout ||
-      ec == net::error::operation_aborted)
+  if (ec == http::error::end_of_stream || ec == beast::error::timeout || ec == net::error::operation_aborted)
     return;
   HttpResponse response;
   unsigned version = 11;
   try {
     if (ec) {
-      response = Invalid("body",
-                         "Некорректный HTTP-запрос или превышен лимит размера");
+      response = Invalid("body", "Некорректный HTTP-запрос или превышен лимит размера");
     } else {
       auto request = parser.release();
       version = request.version();
@@ -332,9 +313,7 @@ void Server::HandleSession(tcp::socket& socket,
   result.body() = std::move(response.body);
   if (response.status_code != 204) result.prepare_payload();
   stream.expires_after(kWriteTimeout);
-  http::async_write(
-      stream, result,
-      [&](boost::system::error_code error, std::size_t) { ec = error; });
+  http::async_write(stream, result, [&](boost::system::error_code error, std::size_t) { ec = error; });
   context.run();
   stream.socket().shutdown(tcp::socket::shutdown_send, ec);
 }

@@ -1,5 +1,4 @@
 #include <iostream>
-
 #include "request_budget.h"
 #include "unit/query_tests.h"
 #include "unit/request_tests.h"

@@ -1,9 +1,7 @@
 #include "validation.h"
-
 #include <charconv>
 #include <set>
 #include <stdexcept>
-
 #include "json_schemas.h"
 
 namespace validation {
@@ -291,7 +289,6 @@ Result ValidateProductCreate(const json& body) {
 
 OperationValidation ValidateOperationCreate(const json& body) {
   OperationValidation out;
-  // A movement may echo the full balance from React, even over 100000.
   out.result = ValidateSchema(body, "operationCreate");
   if (!out.result.ok()) return out;
   if (body.contains("comment") && !Nonblank(body.at("comment").get<std::string>())) {

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <string>
-
 #include "data_base_pool.h"
 
 struct HttpResponse {
@@ -10,7 +9,5 @@ struct HttpResponse {
   std::string body;
 };
 
-HttpResponse HandleCreateOperation(DbPool& db, int product_id,
-                                   const std::string& raw_body);
-HttpResponse HandleListOperations(DbPool& db, const std::string& query,
-                                  bool csv);
+HttpResponse HandleCreateOperation(DbPool& db, int product_id, const std::string& raw_body);
+HttpResponse HandleListOperations(DbPool& db, const std::string& query, bool csv);
