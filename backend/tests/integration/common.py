@@ -6,27 +6,53 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import time
+
 
 BASE = os.environ.get("INVENTORY_TEST_URL", "http://127.0.0.1:8080").rstrip("/")
 
 
-def call(method, path, body=None, raw=None, content_type="application/json"):
-    data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
-    request = urllib.request.Request(BASE + "/api" + path, data=data, method=method,
-                                     headers={"Content-Type": content_type})
-    try:
-        response = urllib.request.urlopen(request, timeout=30)
-    except urllib.error.HTTPError as error:
-        response = error
-    except urllib.error.URLError as error:
-        raise RuntimeError(
-            f"API недоступен по адресу {BASE}. Проверьте запуск БД и сервера, "
-            "а также INVENTORY_TEST_URL. Из корня проекта можно запустить "
-            "python3 backend/tests/demo.py --test"
-        ) from error
-    with response:
-        raw = response.read()
-        return response.code, json.loads(raw) if raw else None
+def call(method, path, body=None, raw=None,
+         content_type="application/json"):
+
+    data = raw if raw is not None else (
+        None if body is None else json.dumps(body).encode()
+    )
+
+    request = urllib.request.Request(
+        BASE + "/api" + path,
+        data=data,
+        method=method,
+        headers={"Content-Type": content_type}
+    )
+
+    for attempt in range(4):
+        try:
+            response = urllib.request.urlopen(request, timeout=30)
+
+        except urllib.error.HTTPError as error:
+            response = error
+
+        except urllib.error.URLError as error:
+            raise RuntimeError(
+                f"API недоступен по адресу {BASE}"
+            ) from error
+
+        with response:
+            status = response.code
+            payload = response.read()
+            result = json.loads(payload) if payload else None
+
+        if (
+            status == 429
+            and isinstance(result, dict)
+            and result.get("code") == "rate_limited"
+            and attempt < 3
+        ):
+            time.sleep(1)
+            continue
+
+        return status, result
 
 
 class ApiCase(unittest.TestCase):
