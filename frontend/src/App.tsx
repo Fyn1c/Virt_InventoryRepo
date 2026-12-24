@@ -43,154 +43,6 @@ function LogoIcon() {
 }
 
 
-function WarehouseArt() {
-  return (
-    <svg
-      viewBox="0 0 560 420"
-      role="img"
-      aria-label="Склад с коробками на конвейере"
-    >
-      {/* Фоновая фигура */}
-      <path
-        d="M120 300C60 210 120 90 250 70c120-18 270 20 280 150 8 100-60 110-130 100-60-8-90 30-150 20-60-8-100 0-130-40Z"
-        fill="#B8BDFF"
-      />
-
-      {/* Стеллаж */}
-      <g stroke="#0B0B1A" strokeWidth="6" strokeLinecap="round">
-        <path d="M190 80v200M310 80v200M430 80v200" />
-      </g>
-
-      {/* Полки */}
-      <g fill="none" stroke="#7C4DFF" strokeWidth="3">
-        {[100, 140, 180, 220].map((y) => (
-          <g key={y}>
-            <rect x="205" y={y} width="90" height="30" rx="3" />
-            <rect x="325" y={y} width="90" height="30" rx="3" />
-          </g>
-        ))}
-      </g>
-
-      {/* Конвейер */}
-      <rect
-        x="70"
-        y="345"
-        width="450"
-        height="46"
-        rx="23"
-        fill="#0B0B1A"
-        stroke="#B8BDFF"
-        strokeWidth="3"
-      />
-
-      {/* Большая коробка */}
-
-      {/* Левая грань */}
-      <path
-        d="M95 215 L145 235 L145 345 L95 315 Z"
-        fill="#1B1B3A"
-        stroke="#0B0B1A"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-
-      {/* Передняя грань */}
-      <path
-        d="M145 235 L265 210 L265 320 L145 345 Z"
-        fill="#14142B"
-        stroke="#0B0B1A"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
-
-      {/* Верхняя грань */}
-      <path
-        d="M95 215 L215 190 L265 210 L145 235 Z"
-        fill="#29294D"
-      />
-
-      {/* Фиолетовая наклейка */}
-      <path
-        d="M190 245 L225 238 L225 270 L190 277 Z"
-        fill="#7C4DFF"
-      />
-
-      {/* Левая маленькая коробка — уменьшенная копия большой */}
-      <g transform="translate(252.5 175) scale(0.5)">
-        {/* Левая грань */}
-        <path
-          d="M95 215 L145 235 L145 345 L95 315 Z"
-          fill="#1B1B3A"
-          stroke="#0B0B1A"
-          strokeWidth="6"
-          strokeLinejoin="round"
-        />
-
-        {/* Передняя грань */}
-        <path
-          d="M145 235 L265 210 L265 320 L145 345 Z"
-          fill="#14142B"
-          stroke="#0B0B1A"
-          strokeWidth="6"
-          strokeLinejoin="round"
-        />
-
-        {/* Верхняя грань */}
-        <path
-          d="M95 215 L215 190 L265 210 L145 235 Z"
-          fill="#29294D"
-        />
-
-        {/* Фиолетовая наклейка */}
-        <path
-          d="M190 245 L225 238 L225 270 L190 277 Z"
-          fill="#7C4DFF"
-        />
-      </g>
-
-      {/* Правая маленькая коробка*/}
-      <g transform="translate(362.5 175) scale(0.5)">
-        {/* Левая грань */}
-        <path
-          d="M95 215 L145 235 L145 345 L95 315 Z"
-          fill="#1B1B3A"
-          stroke="#0B0B1A"
-          strokeWidth="6"
-          strokeLinejoin="round"
-        />
-
-        {/* Передняя грань */}
-        <path
-          d="M145 235 L265 210 L265 320 L145 345 Z"
-          fill="#14142B"
-          stroke="#0B0B1A"
-          strokeWidth="6"
-          strokeLinejoin="round"
-        />
-
-        {/* Верхняя грань */}
-        <path
-          d="M95 215 L215 190 L265 210 L145 235 Z"
-          fill="#29294D"
-        />
-
-        {/* Фиолетовая наклейка */}
-        <path
-          d="M190 245 L225 238 L225 270 L190 277 Z"
-          fill="#7C4DFF"
-        />
-      </g>
-
-      {/* Ролики конвейера */}
-      {[100, 150, 200, 250, 300, 350, 400, 450, 495].map((x) => (
-        <g key={x}>
-          <circle cx={x} cy="368" r="9" fill="#fff" />
-          <circle cx={x} cy="368" r="4" fill="#0B0B1A" />
-        </g>
-      ))}
-    </svg>
-  );
-}
 
 export function App() {
   const [initialParams] = useState(getUrlParams);
@@ -367,8 +219,11 @@ export function App() {
           </div>
 
           <div className="hero-art">
-            <WarehouseArt />
-          </div>
+            <img
+              src={warehouseImage}
+              alt="Иллюстрация склада"
+             />
+        </div>
         </section>
 
         <section className="panel">
