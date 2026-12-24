@@ -1,3 +1,4 @@
+
 import { useState, type FormEvent } from "react";
 import type { Goods } from "../table_goots_register/TableGootsRegister";
 
@@ -24,7 +25,16 @@ export function WriteDowns({
 
   if (!isOpen) return null;
 
-  const selectedProduct = goods.find(
+  // Оставляем только товары со статусом "На складе"
+  const availableGoods = goods.filter((product) => {
+    const status = String(product.status ?? "")
+      .trim()
+      .toLowerCase();
+
+    return status === "на складе" || status === "1";
+  });
+
+  const selectedProduct = availableGoods.find(
     (product) => product.id === Number(productId)
   );
 
@@ -34,7 +44,7 @@ export function WriteDowns({
     const qty = Number(quantity);
 
     if (!productId || !selectedProduct) {
-      setError("Выберите товар");
+      setError("Выберите товар со статусом «На складе»");
       return;
     }
 
@@ -76,6 +86,7 @@ export function WriteDowns({
 
         <label>
           Наименование товара:
+
           <select
             value={productId}
             onChange={(e) => {
@@ -85,16 +96,23 @@ export function WriteDowns({
           >
             <option value="">Выберите товар</option>
 
-            {goods.map((product) => (
+            {availableGoods.map((product) => (
               <option key={product.id} value={product.id}>
                 {product.name} (остаток: {product.remains})
               </option>
             ))}
           </select>
+
+          {availableGoods.length === 0 && (
+            <span className="form-error">
+              Нет товаров со статусом «На складе»
+            </span>
+          )}
         </label>
 
         <label>
           Количество:
+
           <input
             type="number"
             min="1"
@@ -112,11 +130,18 @@ export function WriteDowns({
         )}
 
         <div className="modal-actions">
-          <button type="submit" disabled={submitting}>
+          <button
+            type="submit"
+            disabled={submitting || availableGoods.length === 0}
+          >
             {submitting ? "Отправка..." : "Списать"}
           </button>
 
-          <button type="button" className="btn-outline" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={onClose}
+          >
             Отмена
           </button>
         </div>

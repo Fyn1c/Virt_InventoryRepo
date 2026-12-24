@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { getProduct } from "../../Api";
 import type { Goods } from "../table_goots_register/TableGootsRegister";
@@ -12,6 +13,25 @@ interface ProductCardProps {
   onClose: () => void;
   onDelete: (id: number) => Promise<void>;
 }
+
+// Преобразование числовых статусов в названия
+const getStatusName = (
+  status?: string | number | null
+): string => {
+  switch (String(status ?? "").trim().toLowerCase()) {
+    case "1":
+      return "На складе";
+
+    case "2":
+      return "Выдано";
+
+    case "3":
+      return "В резерве";
+
+    default:
+      return status == null || status === "" ? "—" : String(status);
+  }
+};
 
 export function ProductCard({
   productId,
@@ -120,7 +140,11 @@ export function ProductCard({
             <div className="product-info">
               <h3>{product.name}</h3>
               <p>ID: {product.id}</p>
-              <p>Статус: {product.status || "—"}</p>
+
+              <p>
+                Статус: {getStatusName(product.status)}
+              </p>
+
               <p>
                 Остаток: <strong>{product.remains ?? 0}</strong>
               </p>
@@ -152,8 +176,12 @@ export function ProductCard({
                         </td>
 
                         <td>{operationName(operation.type)}</td>
-                        <td>{operation.quantity}</td>
-                        <td>{operation.targetStatus ?? "—"}</td>
+
+                        <td>{operation.quantity ?? "—"}</td>
+
+                        <td>
+                          {getStatusName(operation.targetStatus)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -204,9 +232,7 @@ export function ProductCard({
                 <strong> «{product?.name}»</strong>?
               </p>
 
-              <p>
-                Это действие нельзя отменить.
-              </p>
+              <p>Это действие нельзя отменить.</p>
 
               {deleteError && (
                 <span className="form-error">
