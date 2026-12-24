@@ -17,7 +17,7 @@ struct StockLimit {};
 struct InvalidMove {};
 struct CommentsUnavailable {};
 
-}  // namespace
+}  
 
 HttpResponse HandleCreateOperation(DbPool& db, int product_id,
                                    const std::string& raw_body) {
@@ -73,7 +73,6 @@ HttpResponse HandleCreateOperation(DbPool& db, int product_id,
               (body->contains("quantity") && request.quantity != stock)) {
             throw InvalidMove{};
           }
-          // The DB permits NULL for a status change without a quantity.
           quantity = stock > 100000 ? "" : std::to_string(stock);
           type = "move";
           from = old_status;
@@ -167,7 +166,6 @@ std::string CsvCell(const json& value, bool user_text) {
   if (!value.is_string()) return value.dump();
   const auto text = value.get<std::string>();
   std::string cell = "\"";
-  // Keep spreadsheet formulas inert, including after leading whitespace.
   if (user_text && validation::IsSpreadsheetFormula(text))
     cell += '\'';
   for (char c : text) {
@@ -176,7 +174,7 @@ std::string CsvCell(const json& value, bool user_text) {
   }
   return cell + '"';
 }
-}  // namespace
+}  
 
 HttpResponse HandleListOperations(DbPool& db, const std::string& query,
                                   bool csv) {
