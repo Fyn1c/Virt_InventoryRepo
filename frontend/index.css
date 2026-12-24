@@ -1,18 +1,20 @@
 @import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
 
 :root {
-  --bg: #0b0b1a;
-  --surface: #14142b;
-  --surface-2: #1b1b3a;
-  --border: #2c2c52;
-  --accent: #7c4dff;
-  --accent-hover: #6a3df0;
-  --lavender: #b8bdff;
-  --text: #f2f2fa;
-  --muted: #9a9ac4;
-  --danger: #ff6b8a;
+  --bg: #feefb8;
+  --surface: #fffdf5;
+  --surface-2: #e4eef2;
+  --border: #dfcbb0;
+  --accent: #432f2e;
+  --accent-hover: #60423b;
+  --blue: #c4dae8;
+  --blue-hover: #b2cede;
+  --caramel: #a4735d;
+  --text: #432f2e;
+  --muted: #7a5749;
+  --danger: #9e3b3b;
   --radius: 14px;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -34,7 +36,7 @@ button {
   border-radius: 12px;
   padding: 10px 18px;
   background: var(--accent);
-  color: #fff;
+  color: #fffdf5;
   transition: background 0.15s, border-color 0.15s, transform 0.05s;
 }
 button:hover { background: var(--accent-hover); }
@@ -43,34 +45,34 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--lavender);
+  outline: 2px solid var(--caramel);
   outline-offset: 2px;
 }
 
-.btn-light { background: var(--lavender); color: #1a1a3a; }
-.btn-light:hover { background: #cfd2ff; }
+.btn-light { background: var(--blue); color: var(--text); }
+.btn-light:hover { background: var(--blue-hover); }
 
 .btn-outline {
   background: transparent;
   color: var(--text);
-  border-color: var(--lavender);
+  border-color: var(--accent);
 }
-.btn-outline:hover { background: rgba(184, 189, 255, 0.12); }
+.btn-outline:hover { background: rgba(67, 47, 46, 0.08); }
 
 .btn-danger {
   background: transparent;
   color: var(--danger);
-  border-color: rgba(255, 107, 138, 0.5);
+  border-color: rgba(158, 59, 59, 0.5);
 }
-.btn-danger:hover { background: rgba(255, 107, 138, 0.12); }
+.btn-danger:hover { background: rgba(158, 59, 59, 0.12); }
 
 /* ---------- каркас ---------- */
 .app {
   min-height: 100vh;
   color: var(--text);
   background:
-    radial-gradient(900px 500px at 105% -10%, rgba(124, 77, 255, 0.28), transparent 60%),
-    radial-gradient(700px 400px at -10% 110%, rgba(124, 77, 255, 0.22), transparent 60%),
+    radial-gradient(900px 500px at 105% -10%, rgba(196, 218, 232, 0.9), transparent 60%),
+    radial-gradient(700px 400px at -10% 110%, rgba(196, 218, 232, 0.8), transparent 60%),
     var(--bg);
 }
 
@@ -156,7 +158,7 @@ select:focus-visible {
   max-width: 460px;
   font-size: 18px;
   line-height: 1.5;
-  color: #d4d4ee;
+  color: var(--accent-hover);
 }
 
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 32px; }
@@ -210,7 +212,7 @@ select:focus-visible {
 .panel td {
   padding: 14px 16px;
   border: 0;
-  border-bottom: 1px solid rgba(44, 44, 82, 0.6);
+  border-bottom: 1px solid rgba(223, 203, 176, 0.6);
   background: transparent;
   color: var(--text);
 }
@@ -226,7 +228,7 @@ dialog {
   border-radius: 20px;
   padding: 24px;
 }
-dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); }
+dialog::backdrop { background: rgba(67, 47, 46, 0.45); backdrop-filter: blur(3px); }
 
 /* ---------- модальные окна ---------- */
 .modal-overlay {
@@ -237,7 +239,7 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(5, 5, 15, 0.72);
+  background: rgba(67, 47, 46, 0.45);
   backdrop-filter: blur(4px);
 }
 
@@ -252,7 +254,7 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 60px rgba(67, 47, 46, 0.22);
 }
 
 .modal h3 { margin: 0; font-size: 22px; font-weight: 800; }
@@ -273,8 +275,8 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
   border-radius: 10px;
   font-size: 14px;
   color: var(--danger);
-  background: rgba(255, 107, 138, 0.1);
-  border: 1px solid rgba(255, 107, 138, 0.3);
+  background: rgba(158, 59, 59, 0.1);
+  border: 1px solid rgba(158, 59, 59, 0.3);
 }
 
 .modal-actions { display: flex; gap: 12px; margin-top: 4px; }
@@ -287,13 +289,13 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--lavender);
-  background: rgba(184, 189, 255, 0.12);
+  color: var(--text);
+  background: rgba(196, 165, 140, 0.3);
   white-space: nowrap;
 }
-.badge-income { color: #7ee6b0; background: rgba(126, 230, 176, 0.12); }
-.badge-write_down { color: var(--danger); background: rgba(255, 107, 138, 0.12); }
-.badge-moving { color: var(--lavender); background: rgba(124, 77, 255, 0.2); }
+.badge-income { color: var(--text); background: var(--blue); }
+.badge-write_down { color: var(--danger); background: rgba(158, 59, 59, 0.12); }
+.badge-moving { color: #fffdf5; background: var(--caramel); }
 
 .panel td.num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .panel td.empty-row { padding: 40px 16px; text-align: center; color: var(--muted); }
@@ -312,13 +314,14 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
 .product-name-button {
   border: none;
   background: none;
-  color: #ffffff;
+  color: var(--text);
   cursor: pointer;
   font: inherit;
   font-weight: 600;
 }
 
 .product-name-button:hover {
+  background: none;
   text-decoration: underline;
 }
 
@@ -341,13 +344,13 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
   padding: 20px 25px;
   margin: 15px 0;
   border-radius: 10px;
-  background:rgba(124, 77, 255, 0.2);
-  color: #f2f2fa;
+  background: rgba(196, 218, 232, 0.55);
+  color: var(--text);
 }
 .product-info h3,
 .product-info p,
 .product-info strong {
-  color: #f2f2fa;
+  color: var(--text);
 }
 
 .product-operations {
@@ -364,7 +367,7 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
 .product-operations td {
   padding: 10px;
   text-align: left;
-  border-bottom: 1px solid rgba(124, 77, 255, 0.2);
+  border-bottom: 1px solid var(--border);
 }
 
 /* Пагинация журнала */
@@ -410,7 +413,7 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(5, 5, 15, 0.78);
+  background: rgba(67, 47, 46, 0.55);
   backdrop-filter: blur(4px);
 }
 
@@ -426,18 +429,32 @@ dialog::backdrop { background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(3px); 
 }
 
 .delete-confirm-modal strong {
-  color: #ffffff;
+  color: var(--text);
 }
 .delete-confirm-modal .btn-outline {
-  color: #ffffff;
+  color: var(--text);
 }
 
 .delete-confirm-modal .btn-danger {
-  background: rgba(255, 107, 138, 0.15);
+  background: rgba(158, 59, 59, 0.15);
   border-color: var(--danger);
 }
 
 .delete-confirm-modal .btn-danger:hover {
-  background: rgba(255, 107, 138, 0.3);
+  background: rgba(158, 59, 59, 0.3);
 }
 
+.export-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px;
+}
+
+.export-actions button {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.export-actions button:hover {
+  background: rgba(67, 47, 46, 0.08);
+}

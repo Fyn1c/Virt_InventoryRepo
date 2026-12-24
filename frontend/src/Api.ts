@@ -134,3 +134,30 @@ export async function createMoving(
     targetStatus,
   });
 }
+
+export async function downloadOperationsCsv(url: string) {
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    const message = await response.text();
+    throw new Error(
+      message || `Ошибка экспорта: ${response.status}`
+    );
+  }
+
+  const blob = await response.blob();
+
+  const downloadUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = downloadUrl;
+  link.download = "operations.csv";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => {
+    window.URL.revokeObjectURL(downloadUrl);
+  }, 1000);
+}
