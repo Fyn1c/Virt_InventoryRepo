@@ -39,7 +39,6 @@ class BusinessTests(ApiCase):
         self.assertEqual(self.api("GET", path), before)
         restock = self.operation(path, "income", 3)
         self.assert_result_status(path, restock, 3, None, 1)
-        # The journal must retain the original result, not the current status.
         self.assertIn(complete, self.api("GET", "/operations"))
         self.assertIn(complete, self.api("GET", path)["operations"])
 

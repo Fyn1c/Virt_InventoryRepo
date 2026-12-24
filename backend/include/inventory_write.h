@@ -7,7 +7,6 @@
 #include "data_base_pool.h"
 
 namespace inventory {
-
 void LockProductNames(PGconn* conn);
 PgResult FindByName(PGconn* conn, const std::string& name);
 PgResult CreateProduct(PGconn* conn, const std::string& name);

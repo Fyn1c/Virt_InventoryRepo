@@ -357,7 +357,7 @@ HttpResponse Route(DbPool& db,
     }
     return ErrorResponse(ApiError::NotFound("Not Found"));
 }
-}  
+}
 
 Server::Server(const std::string& address, unsigned short port, DbPool& db)
     : db_(db), address_(address), port_(port) {}

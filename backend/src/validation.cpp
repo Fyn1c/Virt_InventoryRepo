@@ -312,7 +312,7 @@ int Hex(char c) {
     return -1;
 }
 
-}
+}  
 
 void Result::Add(const std::string& field, const std::string& message) {
     if (errors.size() < 16) {
@@ -364,7 +364,6 @@ std::string NormalizeName(const std::string& name) {
     }
     return name.substr(first, name.find_last_not_of(' ') - first + 1);
 }
-
 bool IsSpreadsheetFormula(const std::string& text) {
     std::size_t pos = 0;
     while (pos < text.size()) {
@@ -437,7 +436,7 @@ OperationValidation ValidateOperationCreate(const json& body) {
     } else if (!move) {
         out.result.Add("quantity", "Количество обязательно");
     }
-    if (!move && out.request.quantity > 100000) {
+    if (!move && out.request.quantity > kMaxStock) {
         out.result.Add("quantity", "Допустимое количество от 1 до 100000");
     }
     if (move) {
@@ -645,4 +644,4 @@ std::string CheckedDump(const json& body, ResponseContract contract) {
     return body.dump();
 }
 
-}
+}  

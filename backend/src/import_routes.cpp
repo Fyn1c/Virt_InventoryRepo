@@ -56,7 +56,6 @@ HttpResponse HandleImportProducts(DbPool& db, const std::string& raw_body) {
             return RowError(row.line, "Повторное наименование в файле");
         }
     }
-
     static RequestBudget imports(1);
     if (!imports.Take()) {
         return ErrorResponse(
@@ -97,7 +96,9 @@ HttpResponse HandleImportProducts(DbPool& db, const std::string& raw_body) {
                 const auto status =
                     inventory::IncomeStatus(old_status, stock, row.quantity);
                 if (!status) {
-                    throw ImportError{row.line, "Превышен допустимый остаток"};
+                    throw ImportError{
+                        row.line,
+                        "Максимальный остаток товара — 100000 единиц"};
                 }
                 if (*status != old_status) {
                     auto update = DbPool::ExecParamsTx(

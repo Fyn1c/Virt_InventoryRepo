@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <chrono>
 #include <mutex>
-
 class RequestBudget {
    public:
     explicit RequestBudget(double rate) : rate_(rate), tokens_(rate * 2) {}

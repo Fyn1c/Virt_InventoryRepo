@@ -22,7 +22,6 @@ struct ParseResult {
     std::string error;
     bool ok() const { return error.empty(); }
 };
-
 ParseResult Parse(const std::string& body);
 
-}
+}  

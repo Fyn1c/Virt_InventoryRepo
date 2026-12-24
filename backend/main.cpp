@@ -16,7 +16,6 @@ int main() {
             << "Invalid configuration. Check PORT and non-empty DB_PASSWORD.\n";
         return 1;
     }
-
     std::unique_ptr<DbPool> db;
     for (int attempt = 1; attempt <= 15; ++attempt) {
         try {

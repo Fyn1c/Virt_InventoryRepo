@@ -95,7 +95,7 @@ void TestMalformedInputs() {
     }
 }
 
-}  
+}
 
 int main() {
     try {

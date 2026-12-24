@@ -49,9 +49,9 @@ std::optional<std::string> IncomeStatus(const std::string& old_status,
                                         std::int64_t stock,
                                         std::int64_t quantity) {
     const auto status = db_mapping::StatusFromDb(old_status);
-    if (quantity <= 0 || quantity > 100000 || stock < 0 ||
-        stock > validation::kMaxSafeInteger ||
-        quantity > validation::kMaxSafeInteger - stock) {
+    if (quantity <= 0 || quantity > validation::kMaxStock || stock < 0 ||
+        stock > validation::kMaxStock ||
+        quantity > validation::kMaxStock - stock) {
         return std::nullopt;
     }
     if (stock == 0 && status == db_mapping::ProductStatus::Given) {
@@ -60,4 +60,4 @@ std::optional<std::string> IncomeStatus(const std::string& old_status,
     return old_status;
 }
 
-} 
+}  

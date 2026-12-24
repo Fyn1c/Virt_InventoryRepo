@@ -12,7 +12,6 @@ constexpr std::size_t kMaxCellBytes = 800;
 ParseResult Error(std::size_t line, const std::string& message) {
     return {{}, line, message};
 }
-
 bool ReadRecord(const std::string& body, std::size_t& pos, char delimiter,
                 std::vector<std::string>& fields) {
     fields.clear();
@@ -99,7 +98,7 @@ bool ParseQuantity(const std::string& text, int& quantity) {
            quantity <= kMaxQuantity;
 }
 
-}  
+}
 
 ParseResult Parse(const std::string& body) {
     if (body.empty() || body.size() > kMaxBytes) {
