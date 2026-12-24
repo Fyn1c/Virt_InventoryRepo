@@ -53,7 +53,6 @@ class ImportTests(ApiCase):
                              ("income", qty, status, None))
             self.assertIn(op, self.api("GET", "/operations"))
         self.api("DELETE", new_path, expected=400)
-        # Import is additive, not a balance replacement. Re-upload updates, not creates.
         self.assertEqual(self.upload([(name, 2)]), {"imported": 1, "created": 0, "updated": 1})
         self.assert_stock(new_path, 9)
 
@@ -77,6 +76,17 @@ class ImportTests(ApiCase):
             self.upload(raw=raw, expected=400)
         self.assertEqual(self.api("GET", path), before)
         self.assertEqual(self.search(new_name), [])
+
+    def test_stock_limit_is_atomic(self):
+        path, product = self.product()
+        self.operation(path, "income", 100000)
+        before = self.api("GET", path)
+        name = "new " + self.token
+        self.upload([(name, 1), (product["name"], 1)], expected=400)
+        self.assertEqual(self.search(name), [])
+        self.assertEqual(self.api("GET", path), before)
+        self.upload([(name, 1000000)], expected=400)
+        self.assertEqual(self.search(name), [])
 
     def test_csv_quotes_and_sql_literal(self):
         name = "O'Reilly %_ ; \" x, " + self.token
@@ -130,8 +140,6 @@ class ImportTests(ApiCase):
         self.assertEqual(self.search(name), [])
 
     def test_body_and_row_limits(self):
-        # Greater than the JSON limit, still reaches the CSV parser. The invalid
-        # last row cannot cause any earlier writes.
         rows = [(self.token + str(i) + "я" * 150, 1) for i in range(220)]
         rows.append(("bad", 0))
         raw = self.data(rows)
@@ -172,8 +180,6 @@ class ImportTests(ApiCase):
         self.assertTrue(all(row["stock"] == 1 for row in found))
 
     def test_optional_db_phase_rollback(self):
-        # Requires psql and an explicitly selected disposable DB. Simulates
-        # duplicate legacy names that the old API permitted before this update.
         if os.getenv("INVENTORY_TEST_DB_FIXTURES") != "1":
             self.skipTest("Set INVENTORY_TEST_DB_FIXTURES=1 with disposable DB_* variables")
         name = "legacy-" + self.token

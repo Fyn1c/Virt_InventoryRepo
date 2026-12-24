@@ -16,8 +16,6 @@ def call(method, path, body=None, raw=None, content_type="application/json",
     data = raw if raw is not None else (None if body is None else json.dumps(body).encode())
     request = urllib.request.Request(BASE + "/api" + path, data=data, method=method,
                                      headers={"Content-Type": content_type, **(headers or {})})
-    # The server intentionally rate-limits all clients. Only an explicit
-    # pre-write 429 may be retried; never retry a timeout or unknown outcome.
     for attempt in range(6):
         try:
             response = urllib.request.urlopen(request, timeout=30)

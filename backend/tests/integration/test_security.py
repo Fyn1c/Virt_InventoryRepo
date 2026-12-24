@@ -51,7 +51,6 @@ class SecurityTests(ApiCase):
         self.assert_stock(path, 0)
 
     def test_oversized_body(self):
-        # Send only headers: the parser must reject the declared size immediately.
         url = urllib.parse.urlsplit(BASE)
         if url.scheme != "http":
             self.skipTest("Direct HTTP backend required")
@@ -73,7 +72,6 @@ class SecurityTests(ApiCase):
             self.api("GET", "/products/" + identifier, expected=400)
 
     def test_slow_connections(self):
-        # Direct HTTP backend only. Four incomplete requests must time out.
         url = urllib.parse.urlsplit(BASE)
         if url.scheme != "http":
             self.skipTest("Direct HTTP backend required")

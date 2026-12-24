@@ -7,8 +7,6 @@
 #include "data_base_pool.h"
 
 namespace inventory {
-
-// Serializes name resolution and creation with ordinary inventory writes.
 void LockProductNames(PGconn* conn);
 PgResult FindByName(PGconn* conn, const std::string& name);
 PgResult CreateProduct(PGconn* conn, const std::string& name);
@@ -17,4 +15,4 @@ std::optional<std::string> IncomeStatus(const std::string& old_status,
                                         std::int64_t stock,
                                         std::int64_t quantity);
 
-}  // namespace inventory
+}

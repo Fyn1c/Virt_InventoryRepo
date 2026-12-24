@@ -21,18 +21,29 @@ class JournalTests(ApiCase):
         self.assertEqual(self.assert_stock(path, 7)["status"], 1)
         move = self.api("POST", path + "/operations", {"type": "moving", "targetStatus": 3}, 201)
         self.assertEqual(move["quantity"], 7)
-        self.operation(path, "income", 100000)
+        self.operation(path, "income", 99993)
         move = self.api("POST", path + "/operations", {"type": "moving", "targetStatus": 1}, 201)
-        self.assertIsNone(move["quantity"])
-        self.assertEqual(self.assert_stock(path, 100007)["status"], 1)
+        self.assertEqual(move["quantity"], 100000)
+        self.assertEqual(self.assert_stock(path, 100000)["status"], 1)
 
-    def test_react_large_move(self):
+    def test_stock_limit(self):
         path, _ = self.product()
         self.operation(path, "income", 100000)
-        self.operation(path, "income", 1)
-        self.operation(path, "moving", 100002, 400, targetStatus=3)
-        self.operation(path, "moving", 100001, targetStatus=3)
-        self.assertEqual(self.assert_stock(path, 100001)["status"], 3)
+        before = self.api("GET", path)
+        self.operation(path, "income", 1, 400)
+        self.operation(path, "income", 1000000, 400)
+        self.assertEqual(self.api("GET", path), before)
+        self.operation(path, "moving", 100000, targetStatus=3)
+        self.assertEqual(self.assert_stock(path, 100000)["status"], 3)
+
+    def test_concurrent_stock_limit(self):
+        path, _ = self.product()
+        self.operation(path, "income", 99999)
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            requests = [pool.submit(call, "POST", path + "/operations",
+                                    {"type": "income", "quantity": 1}) for _ in range(2)]
+            self.assertEqual(sorted(r.result()[0] for r in requests), [201, 400])
+        self.assert_stock(path, 100000)
 
     def test_filters_csv(self):
         path, p = self.product('=Стол, "Б" ' + self.token)
