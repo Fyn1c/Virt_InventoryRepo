@@ -16,7 +16,7 @@ INSERT INTO test_products (name, status, created_at) VALUES
 ('Cable',    'given',        now() - INTERVAL '30 days'),
 ('Printer',  'given',        now() - INTERVAL '29 days'),
 ('Paper',    'on warehouse', now() - INTERVAL '28 days'),
-('Stapler',  'on warehouse', now() - INTERVAL '27 days'),
+('Stapler',  'on warehouse', now() - INTERVAL '27 days');
 
 INSERT INTO test_operations (product_id, type, quantity, from_status, to_status, created_at)
 SELECT id, 'in',   7,    NULL,           'on warehouse',    now() - INTERVAL '10 days' FROM test_products WHERE name = 'Table'
